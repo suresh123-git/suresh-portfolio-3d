@@ -73,45 +73,16 @@ export default function App() {
     return () => clearTimeout(id)
   }, [playing, at, go])
 
-  // One station per gesture: wheel, swipe, keys.
+  // Keyboard: the arrow keys ride one station, Escape closes an open item.
   useEffect(() => {
-    let lock = 0
-    const gesture = (d) => {
-      const now = performance.now()
-      if (now < lock) return
-      lock = now + 900
-      step(d)
-    }
-    const onWheel = (e) => {
-      if (e.target.closest?.('.panel')) return
-      if (Math.abs(e.deltaY) > 12) gesture(e.deltaY > 0 ? 1 : -1)
-    }
     const onKey = (e) => {
-      if (e.target.closest?.('input, textarea')) return
-      if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 's', 'd'].includes(e.key)) { e.preventDefault(); gesture(1) }
-      if (['ArrowUp', 'ArrowLeft', 'PageUp', 'w', 'a'].includes(e.key)) { e.preventDefault(); gesture(-1) }
+      if (e.target.closest?.('input, textarea, button, a')) return
+      if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
       if (e.key === 'Escape') setPicked(null)
     }
-    let t0 = null
-    const onDown = (e) => { if (e.target.tagName === 'CANVAS') t0 = { x: e.clientX, y: e.clientY } }
-    const onUp = (e) => {
-      if (!t0) return
-      const dx = e.clientX - t0.x
-      const dy = e.clientY - t0.y
-      t0 = null
-      const d = Math.abs(dx) > Math.abs(dy) ? -dx : -dy
-      if (Math.abs(d) > 50) gesture(d > 0 ? 1 : -1)
-    }
-    addEventListener('wheel', onWheel, { passive: true })
     addEventListener('keydown', onKey)
-    addEventListener('pointerdown', onDown)
-    addEventListener('pointerup', onUp)
-    return () => {
-      removeEventListener('wheel', onWheel)
-      removeEventListener('keydown', onKey)
-      removeEventListener('pointerdown', onDown)
-      removeEventListener('pointerup', onUp)
-    }
+    return () => removeEventListener('keydown', onKey)
   }, [step])
 
   if (!webgl) {
@@ -143,6 +114,7 @@ export default function App() {
         picked={picked}
         setPicked={setPicked}
         go={go}
+        step={step}
         playing={playing}
         setPlaying={(v) => { setPlaying(v); if (v && at === last) go(0, true) }}
         ready={ready}
