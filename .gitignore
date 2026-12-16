@@ -1,0 +1,10 @@
+node_modules/
+dist/
+# Downloaded CC0 assets: fetch them again with `python3 tools/fetch_polyhaven.py`
+assets/
+# Large build outputs
+renders/*.glb
+preview/*.glb
+preview/*.b64.txt
+*.blend
+*.blend1

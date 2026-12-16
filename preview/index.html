@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metro city preview</title>
+<meta name="claude:search" content="An interactive 3D preview of a miniature metro city block built in Blender: an elevated station, a three-car metro train that pulls in and leaves on a loop, and a red-brick parcel depot with a corrugated saw-tooth roof, all with photo-scanned textures. Visitors orbit and zoom the tabletop model and jump between overview, station and depot views. Warm cream backdrop with turmeric, teal and tomato colours, like an architectural model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f1e2c8;--ink:#2b1d16;--sun:#ffcf4d;--teal:#0f9b8e;--tomato:#ff5a36}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:16px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.card{pointer-events:auto;background:rgba(253,246,227,.92);border-radius:18px;padding:12px 16px;box-shadow:0 6px 24px rgba(43,29,22,.12);max-width:420px}
+h1{font:800 clamp(22px,3.4vw,32px)/1.05 'Baloo 2',sans-serif;margin:0}
+h1 b{color:var(--teal)}
+p{margin:4px 0 0;font-size:14px}
+nav{pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Outfit,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--sun)}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:700 20px 'Baloo 2',sans-serif;background:var(--bg);transition:opacity .5s}
+#load.done{opacity:0;pointer-events:none}
+.bar{width:min(320px,70vw);height:10px;border-radius:9px;background:#fff;margin-top:10px;overflow:hidden;border:2px solid var(--ink)}
+.bar i{display:block;height:100%;width:0;background:var(--teal)}
+footer{position:fixed;left:16px;bottom:14px;font-size:13px;opacity:.75;pointer-events:none}
+@media(max-width:600px){.card p{display:none}}
+</style>
+</head>
+<body>
+<div id="load"><div>Building the city…<div class="bar"><i id="prog"></i></div><div id="pct" style="font:500 14px Outfit;margin-top:6px;text-align:center">0 KB</div></div></div>
+<header>
+  <div class="card">
+    <h1>Metro city · <b>block 01</b></h1>
+    <p>Modelled in Blender from a script, with photo-scanned textures. Akrivia station, the metro, and the Kafka Depot. Drag to orbit, scroll or pinch to zoom.</p>
+  </div>
+  <nav aria-label="Camera views">
+    <button id="v-hero" aria-pressed="true">Overview</button>
+    <button id="v-station" aria-pressed="false">Station</button>
+    <button id="v-depot" aria-pressed="false">Depot</button>
+    <button id="pause" aria-pressed="false">Pause train</button>
+  </nav>
+</header>
+<footer>Preview build · models: Blender 5.3 · textures: Poly Haven (CC0) · viewer: three.js</footer>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.setSize(innerWidth, innerHeight)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 0.95
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.localClippingEnabled = true
+document.body.prepend(renderer.domElement)
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color('#f1e2c8')
+scene.fog = new THREE.Fog('#f1e2c8', 140, 260)
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+scene.environmentIntensity = 0.35
+
+scene.add(new THREE.HemisphereLight('#fff1d6', '#8a6a4a', 1.1))
+const sun = new THREE.DirectionalLight('#ffdcae', 3.2)
+sun.position.set(-40, 70, 45)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048)
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 })
+sun.shadow.bias = -0.0004
+sun.shadow.normalBias = 0.03
+scene.add(sun)
+
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.5, 500)
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.maxPolarAngle = Math.PI * 0.47
+controls.minDistance = 12
+controls.maxDistance = 160
+
+// Views, converted from the Blender cameras (Blender x, y, z -> three x, z, -y)
+const views = {
+  hero: { pos: [-46, 58, 58], target: [1, 1.5, -3] },
+  station: { pos: [-30, 11, 20], target: [-6, 8.5, -2] },
+  depot: { pos: [38, 32, 10], target: [15, 1, -9] },
+}
+let fly = null
+function go(name) {
+  const v = views[name]
+  fly = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...v.pos), t1: new THREE.Vector3(...v.target) }
+  if (reduce) fly.t = 1
+  for (const k of Object.keys(views)) document.getElementById('v-' + k).setAttribute('aria-pressed', k === name)
+}
+camera.position.set(...views.hero.pos)
+controls.target.set(...views.hero.target)
+for (const k of Object.keys(views)) document.getElementById('v-' + k).addEventListener('click', () => go(k))
+
+// The train runs along x and is clipped at the edges of the tabletop.
+const clip = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 33), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 33)]
+let train = null
+let paused = reduce
+const pauseBtn = document.getElementById('pause')
+pauseBtn.setAttribute('aria-pressed', paused)
+pauseBtn.textContent = paused ? 'Run train' : 'Pause train'
+pauseBtn.addEventListener('click', () => {
+  paused = !paused
+  pauseBtn.setAttribute('aria-pressed', paused)
+  pauseBtn.textContent = paused ? 'Run train' : 'Pause train'
+})
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const prog = document.getElementById('prog'), pct = document.getElementById('pct')
+// The model ships base64-encoded in a .txt file (the host serves text, not .glb), fetched with progress.
+async function fetchModel() {
+  const res = await fetch('./block01.glb.b64.txt')
+  if (!res.ok) throw new Error('HTTP ' + res.status)
+  const total = +res.headers.get('Content-Length') || 0
+  const reader = res.body.getReader(), parts = []
+  let got = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value); got += value.length
+    pct.textContent = Math.round(got / 1024) + ' KB'
+    if (total) prog.style.width = (100 * got / total) + '%'
+  }
+  const bin = atob(new TextDecoder().decode(await new Blob(parts).arrayBuffer()).trim())
+  const buf = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i)
+  return buf.buffer
+}
+fetchModel().then((buf) => loader.parse(buf, './', onModel, fail)).catch(fail)
+function fail() { pct.textContent = 'The model could not load.' }
+function onModel(gltf) {
+  const root = gltf.scene
+  root.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true }
+  })
+  train = root.getObjectByName('Train')
+  window.__train = train
+  if (train) {
+    train.traverse((o) => {
+      if (o.isMesh) {
+        o.material = o.material.clone()
+        o.material.clippingPlanes = clip
+      }
+    })
+  }
+  scene.add(root)
+  document.getElementById('load').classList.add('done')
+}
+
+// Train cycle: glide in from the right, dwell at the platform, leave to the left.
+const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+let clock = 0
+function trainX(t) {
+  const cycle = 18, s = t % cycle
+  if (s < 6) return 70 * (1 - ease(s / 6))         // arrive
+  if (s < 10) return 0                               // dwell
+  if (s < 16) return -70 * ease((s - 10) / 6)       // depart
+  return 70                                          // off stage
+}
+
+let last = performance.now()
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000)
+  last = now
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / 1.6)
+    const k = ease(fly.t)
+    camera.position.lerpVectors(fly.p0, fly.p1, k)
+    controls.target.lerpVectors(fly.t0, fly.t1, k)
+    if (fly.t >= 1) fly = null
+  }
+  if (train && !paused) { clock += dt; train.position.x = trainX(clock) }
+  controls.update()
+  renderer.render(scene, camera)
+})
+controls.addEventListener('start', () => { fly = null })
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth, innerHeight)
+})
+</script>
+</body>

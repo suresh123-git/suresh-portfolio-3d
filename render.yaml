@@ -1,0 +1,11 @@
+# Render Blueprint: a free static site built from site/.
+services:
+  - type: web
+    name: suresh-metro-city
+    runtime: static
+    rootDir: site
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
