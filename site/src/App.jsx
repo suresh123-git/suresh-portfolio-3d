@@ -41,12 +41,13 @@ export default function App() {
   const [loaded, setLoaded] = useState(0) // 0..1, the models the first view needs
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [low, setLow] = useState(false)
+  const [low, setLow] = useState(() => /[?&]lite\b/.test(window.location.search)) // ?lite forces the lighter picture
   const [sound, setSoundState] = useState(soundOn)
   const [tip, setTip] = useState(() => !seenTip())
   const [focusItem, setFocusItem] = useState(null) // the card item under the pointer or keyboard focus
   const [cardOpen, setCardOpen] = useState(true)
-  const [overview, setOverview] = useState(false)
+  // a visit opens on the whole city, unless its link names a station (such as #stack)
+  const [overview, setOverview] = useState(() => !stops.some((s) => '#' + s.id === location.hash))
   const [night, setNight] = useState(savedTheme)
 
   // The first view needs the train and the station the visit starts at (about 1 MB); the rest of
@@ -180,7 +181,7 @@ export default function App() {
       >
         <Suspense fallback={null}>
           <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} moving={at === null} />
+            cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} />
         </Suspense>
       </Canvas>
       <Overlay

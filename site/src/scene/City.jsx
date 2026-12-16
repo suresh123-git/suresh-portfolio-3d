@@ -181,8 +181,23 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
         cam.left = -box; cam.right = box; cam.top = box; cam.bottom = -box; cam.far = overview ? 500 : 200
         cam.updateProjectionMatrix()
       }
+      // the bias grows with the size of a shadow texel: the whole-loop box on a phone's smaller map
+      // would otherwise let the flat park shadow itself in stripes
+      const texel = (box * 2) / L.shadow.mapSize.x
+      const nb = 0.55 * texel
+      if (L.shadow.normalBias !== nb) {
+        L.shadow.normalBias = nb
+        L.shadow.bias = overview ? -0.0012 : -0.0004
+      }
       L.color.copy(DAY.sun).lerp(NIGHT.sun, f)
       L.intensity = DAY.sunI + (NIGHT.sunI - DAY.sunI) * f
+    }
+    // keep the depth range tight: from far away the near plane moves out, so a phone's depth buffer
+    // still tells the lawn from the ground under it
+    const nearWant = Math.min(12, Math.max(0.5, camera.position.distanceTo(look) * 0.025))
+    if (Math.abs(camera.near - nearWant) > 0.05 * nearWant) {
+      camera.near = nearWant
+      camera.updateProjectionMatrix()
     }
     if (hemi.current) {
       hemi.current.color.copy(DAY.sky).lerp(NIGHT.sky, f)
@@ -327,7 +342,7 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, isNight, low, onSlow, active, moving }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, isNight, low, onSlow, active }) {
   const [train, setTrain] = useState(null)
   const night = useRef(isNight ? 1 : 0)
   useEffect(() => {
@@ -346,9 +361,9 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
   }, [here, ready])
   useEffect(() => {
     if (!ready) return
-    const t = setTimeout(() => setAll(true), 2500)
+    const t = setTimeout(() => setAll(true), overview ? 0 : 2500) // the whole city in view: all of it now
     return () => clearTimeout(t)
-  }, [ready])
+  }, [ready, overview])
   // the glow pass and the stars come on as night falls, and go once the day is back
   const [dark, setDark] = useState(isNight)
   useEffect(() => {
@@ -374,7 +389,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
           </group>
         )
       })}
-      <World night={night} active={overview || moving} reduce={reduce} />
+      <World night={night} active reduce={reduce} />
       <Corners />
       <Park onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}

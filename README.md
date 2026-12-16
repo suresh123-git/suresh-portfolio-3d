@@ -75,7 +75,8 @@ new build is never served a stale copy.
 
 The metro display at the bottom shows where the train is and the next stop: ◀ and ▶ (or the arrow
 keys) ride one station, Auto ride goes round and round, and the station map jumps to any stop the short
-way round the loop. At a station, drag to look around. "Whole city" shows the loop from above, and the
+way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
+that station); "Whole city" goes back to it, and the
 ☾ Night button switches to a night ride with lit windows, street lamps and the train's headlight
 (it follows the device's dark mode until chosen). Tap a banner, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
@@ -93,9 +94,9 @@ on one page without the 3D city; browsers without
 WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
 
 On phones the card sits at the bottom; on a phone held sideways it sits down the right. The page only
-draws while something moves (the cars and boats run in the whole-city view and while the train rides,
-and stand still while a station card is read), and a device that can't keep up gets a lighter picture (lower resolution,
-smaller shadows, no night glow pass). Without JavaScript or WebGL the page shows the portfolio as text.
+draws while something moves (the cars and boats always move, unless the device asks for reduced
+motion), and a device that can't keep up gets a lighter picture (lower resolution,
+smaller shadows, no night glow pass; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
 
 ## Credits
 
