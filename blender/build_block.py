@@ -834,10 +834,11 @@ def build_street_life():
     objs = street_furniture()
     objs.append(place('covered_car', (-25.5, -10.3, 0.42), 90, s=1.0, max_polys=2500))
     objs.append(place('covered_car', (20.5, -10.3, 0.42), 90, s=1.0, max_polys=2500))
-    objs += car(-14, -9.3, M['tomato'])
-    objs += car(9, -5.8, M['teal'], flip=True)
-    objs += car(27, -5.8, M['plum'], flip=True)
-    objs += auto_rickshaw(-1.5, -5.8)
+    if os.environ.get('STATIC_TRAFFIC') == '1':  # the page drives its own cars on the road
+        objs += car(-14, -9.3, M['tomato'])
+        objs += car(9, -5.8, M['teal'], flip=True)
+        objs += car(27, -5.8, M['plum'], flip=True)
+        objs += auto_rickshaw(-1.5, -5.8)
     for (x, y) in ((-28, 10), (-24, 15), (-29, 18), (-18, 12), (30.6, 20.0), (-31, 8.5), (-26.5, 4.5), (-6, 20)):
         objs += tree(x, y, random.uniform(1.2, 1.7))
     for (x, y) in ((-26, -18.0), (-6, -18.2), (12, -18.0), (26, -18.1), (-31, 3), (31, 0), (-31, -1.5)):

@@ -180,7 +180,7 @@ export default function App() {
       >
         <Suspense fallback={null}>
           <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} />
+            cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} moving={at === null} />
         </Suspense>
       </Canvas>
       <Overlay

@@ -17,7 +17,11 @@ classic portfolio at https://sureshlingala.onrender.com and the store walk-throu
 | 07 Checkout | Hire Me Junction: ticket counters for email, LinkedIn, résumé, GitHub |
 
 Every district is modelled in Blender from code. The eight blocks sit on the sides of an octagon; the
-curved corners and the park in the middle are drawn in the page from the same materials.
+curved corners and the park in the middle are drawn in the page from the same materials. The city is
+an island: a sandy shore, a sea from turquoise shallows to deep blue, a lighthouse whose lamp sweeps the
+water at night, sailing boats, far hills and a sky that fades to the horizon
+(`site/src/scene/World.jsx`). The cars on the ring road are drawn in the page too, so they can drive;
+the Blender districts only keep the parked ones (`STATIC_TRAFFIC=1` puts the old still cars back).
 
 ## Layout
 
@@ -89,7 +93,8 @@ on one page without the 3D city; browsers without
 WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
 
 On phones the card sits at the bottom; on a phone held sideways it sits down the right. The page only
-draws while something moves, and a device that can't keep up gets a lighter picture (lower resolution,
+draws while something moves (the cars and boats run in the whole-city view and while the train rides,
+and stand still while a station card is read), and a device that can't keep up gets a lighter picture (lower resolution,
 smaller shadows, no night glow pass). Without JavaScript or WebGL the page shows the portfolio as text.
 
 ## Credits

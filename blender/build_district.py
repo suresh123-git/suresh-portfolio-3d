@@ -63,9 +63,16 @@ def kit_groups(signs=None):
 
 
 def traffic(spec):
-    """spec: list of (kind, x) on the road; kinds: car colour name, 'auto', 'parked'."""
+    """spec: list of (kind, x) on the road; kinds: car colour name, 'auto', 'parked'.
+    Only parked cars are modelled now: the page drives its own cars round the ring road, so cars
+    and rickshaws standing in the lanes are left out unless STATIC_TRAFFIC=1 (for still renders)."""
     objs = []
+    moving = os.environ.get('STATIC_TRAFFIC') != '1'
     for kind, x in spec:
+        if moving and kind != 'parked':
+            if kind != 'auto':
+                random.random()  # the draw the car would have used, so trees and the rest keep their places
+            continue
         if kind == 'auto':
             objs += auto_rickshaw(x, -5.8 if x > 0 else -9.3)
         elif kind == 'parked':

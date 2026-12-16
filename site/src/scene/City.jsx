@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { District } from './Districts.jsx'
 import { Corners, Park } from './Corners.jsx'
+import World from './World.jsx'
 import { allMaterials, getModel, materialCount } from './model.js'
 import { prepareDoors } from './doors.js'
 import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
@@ -326,7 +327,7 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, isNight, low, onSlow, active }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, isNight, low, onSlow, active, moving }) {
   const [train, setTrain] = useState(null)
   const night = useRef(isNight ? 1 : 0)
   useEffect(() => {
@@ -373,6 +374,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
           </group>
         )
       })}
+      <World night={night} active={overview || moving} reduce={reduce} />
       <Corners />
       <Park onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
