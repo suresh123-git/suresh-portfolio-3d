@@ -1,27 +1,29 @@
 # Suresh's Metro City
 
-A 3D portfolio built as a miniature metro city. Visitors ride one metro line through eight stations,
-one per chapter of my career, from the entrance plaza to the "Hire me" terminus. Companion to the
+A 3D portfolio built as a miniature metro city. Visitors ride a circular metro line through eight
+stations, one per chapter of my career, from the entrance plaza round to the "Hire me" junction and
+back again. Companion to the
 classic portfolio at https://sureshlingala.onrender.com and the store walk-through.
 
 | Station | District |
 |---|---|
-| 00 Entrance | Central plaza with a billboard and "How this city was built" |
-| 01 Akrivia | Kafka Depot: parcels (events) on a conveyor, station, street (modelled in Blender) |
-| 02 Coforge | PDF press and a container yard of Fargate tasks |
+| 00 Entrance | Welcome plaza, a portrait billboard and "How this city was built" |
+| 01 Akrivia | Kafka Depot: parcels (events) on a conveyor, apartments and the street |
+| 02 Coforge | PDF press and a container yard of Fargate tasks under a gantry crane |
 | 03 AI Lab | Public health centre, Demo Day billboards, runner-up trophy |
 | 04 Moonlight | Observatory under a big moon |
-| 05 Stack | Bazaar street: one stall per shelf of the toolbox |
-| 06 Reviews | A park with four benches, one per recommendation |
+| 05 Stack | Bazaar: one stall per shelf of the toolbox, and a market hall |
+| 06 Reviews | A park with four benches, one per recommendation, a fountain and a bandstand |
 | 07 Checkout | Hire Me Junction: ticket counters for email, LinkedIn, résumé, GitHub |
 
-Akrivia is the first district modelled in Blender; the others are placeholders drawn in code until
-their own Blender models replace them.
+Every district is modelled in Blender from code. The eight blocks sit on the sides of an octagon; the
+curved corners and the park in the middle are drawn in the page from the same materials.
 
 ## Layout
 
 - `site/` the website: React 19, Vite, React Three Fiber. All text is in `site/src/data.js`.
-- `blender/build_block.py` builds a district in Blender from code and exports it for the web.
+- `blender/build_block.py` builds the Akrivia block (and the train) in Blender from code.
+- `blender/build_district.py` builds the shared street kit and the other seven districts on it.
 - `tools/fetch_polyhaven.py` downloads the CC0 textures, sky and models from Poly Haven into `assets/`.
 - `preview/` a single-page viewer for one block.
 
@@ -42,17 +44,26 @@ Needs Python 3.13 with Blender as a module (`pip install bpy`) and Node for glTF
 python3 tools/fetch_polyhaven.py 2k                       # textures, sky and models into assets/
 python blender/build_block.py --render out.png --shot hero  # a Cycles render (shots: hero side depot apts street)
 python blender/build_block.py --glb renders/block01.glb     # web export: simplified models, flat leaves
+python blender/build_district.py --district kit --glb renders/kit.glb          # the shared street kit
+python blender/build_district.py --district coforge --glb renders/coforge.glb  # or any district id
+python blender/build_district.py --district coforge --render out.png --shot hero  # district on its kit
 npx @gltf-transform/cli optimize renders/block01.glb site/public/models/block01.glb \
   --compress meshopt --join false --flatten false --instance false --palette false --texture-compress webp --texture-size 512
 ```
+
+Keep `--palette false`: the page shares materials between models by name and finds lamps, lit windows
+and headlights by material name for the night scene, and palette merging renames them.
 
 Web exports leave out render-only models (the scanned jacaranda trees) and simplify the rest.
 
 ## Controls
 
-Scroll, swipe or use the arrow keys to ride one station per gesture; the line bar at the bottom jumps
-to any station and its play button rides the whole line. Tap a banner, stall, bench or counter in 3D,
-or use the side panel. Each station has its own link, such as `#stack`.
+The metro display at the bottom shows where the train is and the next stop: ◀ and ▶ (or the arrow
+keys) ride one station, Auto ride goes round and round, and the station map jumps to any stop the short
+way round the loop. At a station, drag to look around. "Whole city" shows the loop from above, and the
+☾ Night button switches to a night ride with lit windows, street lamps and the train's headlight
+(it follows the device's dark mode until chosen). Tap a banner, stall, bench or counter in 3D, or use
+the station card, which folds away with ›. Each station has its own link, such as `#stack`.
 
 ## Credits
 
@@ -60,4 +71,6 @@ Textures, sky and props: [Poly Haven](https://polyhaven.com), CC0. Everything el
 
 ## Deploy (Render)
 
-`render.yaml` is a Render Blueprint for a free static site: Render dashboard → New → Blueprint → pick this repo.
+`render.yaml` is a Render Blueprint for a free static site: Render dashboard → New → Blueprint → pick
+this repo. It builds `site/` with Node 22, deploys every push to `main`, builds previews for pull
+requests, and sets cache headers: hashed scripts and styles for a year, models and photos for a day.
