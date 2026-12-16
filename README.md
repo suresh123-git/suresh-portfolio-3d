@@ -82,14 +82,16 @@ that station); "Whole city" goes back to it, and the
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
-quiet rumble while the train moves and a chime on arrival (off by default; the choice is remembered).
+quiet rumble while the train moves, a chime on arrival and metro-style announcements in the browser's
+own speech voice ("Next station: Coforge", "This is Akrivia"; a woman's English voice, an Indian English
+one first, where the device has one). It is off by default, and the choice is remembered.
 
 Two items carry a case study (problem, design, a flow diagram, results): Akrivia's Kafka and Coforge's
 Sitemap to PDF. Add one to any item with a `story` in `site/src/data.js`; the "open to roles" box at the
 Entrance and Checkout comes from `profile.hiring` there. Hovering or tabbing to an item in the card
 outlines its banner, stall or bench in 3D. The train's doors open at each station.
 
-"Skip the ride" in the top bar goes straight to the classic portfolio. `?plain` is the whole portfolio
+"Classic site ↗" in the top bar opens the classic portfolio in a new tab. `?plain` is the whole portfolio
 on one page without the 3D city; browsers without
 WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
 
