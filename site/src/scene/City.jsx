@@ -119,6 +119,18 @@ function Environment() {
 export default function City({ stops, progress, target, onArrive, onPick, onReady, reduce }) {
   const [train, setTrain] = useState(null)
   const onTrain = useCallback((t) => { setTrain(t); onReady?.() }, [onReady])
+  // load the blocks around where the ride is going first (and Akrivia, which carries the train),
+  // then the rest of the line in the background
+  const [near, setNear] = useState(() => new Set([1]))
+  const [all, setAll] = useState(false)
+  useEffect(() => {
+    setNear((prev) => new Set([...prev, target - 1, target, target + 1]))
+  }, [target])
+  useEffect(() => {
+    if (!train) return
+    const t = setTimeout(() => setAll(true), 2500)
+    return () => clearTimeout(t)
+  }, [train])
   return (
     <>
       <color attach="background" args={['#f1e2c8']} />
@@ -128,7 +140,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onRead
       <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} />
       {stops.map((s, i) => (
         <group key={s.id} position={[districtX(i), 0, 0]}>
-          <District stop={s} onPick={(item) => onPick(i, item)} onTrain={s.id === 'akrivia' ? onTrain : undefined} />
+          <District stop={s} onPick={(item) => onPick(i, item)} onTrain={s.id === 'akrivia' ? onTrain : undefined} load={all || near.has(i)} />
         </group>
       ))}
       {/* viaduct spans across the gaps between blocks */}

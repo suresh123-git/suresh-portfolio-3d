@@ -36,3 +36,24 @@ export function loadModel(name, onProgress) {
   }
   return cache.get(name)
 }
+
+// Every district model carries its own copy of the shared materials (brick, plaster, concrete...).
+// Keep one material per name across all models, so the GPU holds each texture once.
+const materials = new Map()
+
+export function shareMaterials(scene) {
+  scene.traverse((o) => {
+    if (!o.isMesh) return
+    o.castShadow = true
+    o.receiveShadow = true
+    const m = o.material
+    if (!m.name) return
+    const have = materials.get(m.name)
+    if (have && have !== m) {
+      o.material = have
+      for (const k of Object.keys(m)) if (m[k]?.isTexture && m[k] !== have[k]) m[k].dispose()
+      m.dispose()
+    } else if (!have) materials.set(m.name, m)
+  })
+  return scene
+}

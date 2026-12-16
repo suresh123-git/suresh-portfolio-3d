@@ -384,14 +384,15 @@ def merge(objs, name):
 W, D = 64.0, 44.0  # diorama base size (x, y)
 
 
-def build_base():
+def build_base(yard=True):
     objs = [box((W + 2, D + 2, 2.4), (0, 0, -1.2), M['wood'], bevel=0.35, segs=4, name='base_wood'),
             box((W + 2.6, D + 2.6, 0.5), (0, 0, -2.2), M['woodDark'], bevel=0.2, name='base_foot'),
             box((W, D, 0.3), (0, 0, 0.15), M['grass'], name='base_grass')]
     # paved plaza in front of the station and the depot yard
     objs.append(box((W, 6.5, 0.1), (0, -12.4, 0.35), M['pave'], name='sidewalk_front'))
     objs.append(box((W, 3.0, 0.1), (0, -2.5, 0.35), M['pave'], name='sidewalk_back'))
-    objs.append(box((25, 15, 0.1), (17, 14.0, 0.35), M['pave'], name='depot_yard'))
+    if yard:
+        objs.append(box((25, 15, 0.1), (17, 14.0, 0.35), M['pave'], name='depot_yard'))
     # grass patches with a slightly different tone for variety
     for i in range(14):
         x, y = random.uniform(-30, 30), random.uniform(7, 20)
@@ -447,7 +448,26 @@ def build_viaduct():
 STATION_X = -6.0
 
 
-def build_station():
+def station_signs(no, name, colour='teal'):
+    """The hanging platform sign and the big roof sign, in the district's colour."""
+    objs = []
+    px, py = STATION_X, TRACK_Y + 4.6
+    plat_z = DECK_Z + 0.95
+    board, ink = M[colour], (M['ink'] if colour == 'sun' else M['white'])
+    sx, sy, sz = px - 6, py - 1.2, plat_z + 2.85
+    for ex in (-1.6, 1.6):
+        objs.append(cyl(0.03, 0.6, (sx + ex, sy, sz + 0.65), M['rail'], verts=6, name='sign_wire'))
+    objs.append(box((4.6, 0.18, 0.95), (sx, sy, sz), board, bevel=0.08, name='sign_board'))
+    objs.append(text(f'{no}  {name}', (sx, sy - 0.1, sz), 0.48, ink, name='sign_text'))
+    objs.append(text(f'{no}  {name}', (sx, sy + 0.1, sz), 0.48, ink, rot=(math.radians(90), 0, math.radians(180)), name='sign_text_back'))
+    objs.append(box((9.0, 0.3, 1.5), (px, py - 1.2, plat_z + 5.0), board, bevel=0.1, name='roof_sign'))
+    objs.append(text(f'{no} · {name}', (px, py - 1.4, plat_z + 5.0), 0.85, ink, name='roof_sign_text'))
+    for ex in (-3.5, 3.5):
+        objs.append(box((0.15, 0.15, 1.2), (px + ex, py - 0.9, plat_z + 4.1), M['ink'], name='roof_sign_post'))
+    return objs
+
+
+def build_station(signs=('01', 'AKRIVIA', 'teal')):
     objs = []
     px, py = STATION_X, TRACK_Y + 4.6  # platform sits behind the track, so the train faces the street
     plat_z = DECK_Z + 0.95
@@ -468,17 +488,8 @@ def build_station():
     # benches
     for dx in (-7.5, 2.5, 7.5):
         objs.append(place('painted_wooden_bench', (px + dx, py + 0.6, plat_z), 180, s=1.7))
-    # hanging station sign: teal board, "01  AKRIVIA"
-    sx, sy, sz = px - 6, py - 1.2, plat_z + 2.85
-    for ex in (-1.6, 1.6):
-        objs.append(cyl(0.03, 0.6, (sx + ex, sy, sz + 0.65), M['rail'], verts=6, name='sign_wire'))
-    objs.append(box((4.6, 0.18, 0.95), (sx, sy, sz), M['teal'], bevel=0.08, name='sign_board'))
-    objs.append(text('01  AKRIVIA', (sx, sy - 0.1, sz), 0.48, M['white'], name='sign_text'))
-    objs.append(text('01  AKRIVIA', (sx, sy + 0.1, sz), 0.48, M['white'], rot=(math.radians(90), 0, math.radians(180)), name='sign_text_back'))
-    objs.append(box((9.0, 0.3, 1.5), (px, py - 1.2, plat_z + 5.0), M['teal'], bevel=0.1, name='roof_sign'))
-    objs.append(text('01 · AKRIVIA', (px, py - 1.4, plat_z + 5.0), 0.85, M['white'], name='roof_sign_text'))
-    for ex in (-3.5, 3.5):
-        objs.append(box((0.15, 0.15, 1.2), (px + ex, py - 0.9, plat_z + 4.1), M['ink'], name='roof_sign_post'))
+    if signs:
+        objs += station_signs(*signs)
     # entrance building at street level with stairs up
     ex, ey = px + 15.5, TRACK_Y - 5.0
     objs.append(box((5, 4.4, DECK_Z + 1.0), (ex, ey, (DECK_Z + 1.0) / 2 + 0.3), M['plaster'], bevel=0.12, name='entrance_block'))
@@ -756,7 +767,8 @@ def _auto(x, y):
             cyl(0.27, 0.18, (x - 0.7, y + 0.6, 0.6), M['rubber'], verts=14, rot=(math.radians(90), 0, 0), name='tyre')]
 
 
-def build_street_life():
+def street_furniture():
+    """The street kit every block shares: lamps, kerbside fixtures, the sidewalk tree row, hedges."""
     objs = []
     for x in (-27, -17, -7, 3, 13, 23):
         objs.append(place('street_lamp_01', (x, -11.2, 0.4), 90, s=2.2, max_polys=1500))
@@ -766,12 +778,6 @@ def build_street_life():
     objs.append(place('metal_trash_can', (16.0, -13.6, 0.4), 0, s=1.0, max_polys=1200))
     objs.append(place('fire_hydrant', (-9.8, -11.9, 0.4), 30, s=1.3, max_polys=1500))
     objs.append(place('utility_box_01', (4.8, -12.2, 0.4), 0, s=1.3))
-    objs.append(place('covered_car', (-25.5, -10.3, 0.42), 90, s=1.0, max_polys=2500))
-    objs.append(place('covered_car', (20.5, -10.3, 0.42), 90, s=1.0, max_polys=2500))
-    objs += car(-14, -9.3, M['tomato'])
-    objs += car(9, -5.8, M['teal'], flip=True)
-    objs += car(27, -5.8, M['plum'], flip=True)
-    objs += auto_rickshaw(-1.5, -5.8)
     # trees: a row along the front sidewalk and clusters behind
     for x in (-30, -22, -12, 18, 28):
         if WEB:
@@ -781,12 +787,24 @@ def build_street_life():
     for (x, y) in ((-6.5, -13.6), (9.5, -13.6), (-29, 3.0), (30, 2.5)):
         objs.append(place('shrub_04', (x, y, 0.4), random.uniform(0, 360), s=2.2, max_polys=1500))
     objs.append(place('planter_box_01', (5.5, -13.9, 0.4), 0, s=1.6, max_polys=1000))
-    for (x, y) in ((-28, 10), (-24, 15), (-29, 18), (-18, 12), (30.6, 20.0), (-31, 8.5), (-26.5, 4.5), (-6, 20)):
-        objs += tree(x, y, random.uniform(1.2, 1.7))
     for x in range(-29, 30, 4):
         if abs(x + 2) < 4:
             continue
         objs.append(box((3.0, 0.9, 0.8), (x, -19.6, 0.7), M['leaf3'], bevel=0.35, segs=3, name='hedge'))
+    return objs
+
+
+def build_street_life():
+    """Akrivia's street: the shared kit plus its own cars, trees and apartment blocks."""
+    objs = street_furniture()
+    objs.append(place('covered_car', (-25.5, -10.3, 0.42), 90, s=1.0, max_polys=2500))
+    objs.append(place('covered_car', (20.5, -10.3, 0.42), 90, s=1.0, max_polys=2500))
+    objs += car(-14, -9.3, M['tomato'])
+    objs += car(9, -5.8, M['teal'], flip=True)
+    objs += car(27, -5.8, M['plum'], flip=True)
+    objs += auto_rickshaw(-1.5, -5.8)
+    for (x, y) in ((-28, 10), (-24, 15), (-29, 18), (-18, 12), (30.6, 20.0), (-31, 8.5), (-26.5, 4.5), (-6, 20)):
+        objs += tree(x, y, random.uniform(1.2, 1.7))
     for (x, y) in ((-26, -18.0), (-6, -18.2), (12, -18.0), (26, -18.1), (-31, 3), (31, 0), (-31, -1.5)):
         objs += tree(x, y, random.uniform(0.9, 1.25))
     # detailed apartment blocks behind the line
@@ -827,7 +845,7 @@ def setup_world_and_light(sun_dir=(-0.85, -0.35)):
     print('HDRI sun elevation %.1f deg' % (((row + 0.5) / h - 0.5) * 180))
 
 
-def setup_camera(shot):
+def setup_camera(shot, extra=None):
     sc = bpy.context.scene
     shots = {
         'hero': ((-46, -58, 58), (1, 3, 1.5), 40, None),
@@ -836,6 +854,7 @@ def setup_camera(shot):
         'apts': ((-42, 4, 10), (-14, 15, 6.0), 34, None),
         'street': ((-10, -22, 3.2), (1, -9, 2.2), 30, None),
     }
+    shots.update(extra or {})
     loc, target, lens, focus = shots[shot]
     bpy.ops.object.camera_add(location=loc)
     cam = bpy.context.object
@@ -864,17 +883,22 @@ def setup_render(out, w, h, samples):
     sc.render.threads_mode = 'AUTO'
 
 
-def main():
+def parse_args(extra=None):
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
+    if extra:
+        extra(ap)
     ap.add_argument('--render')
     ap.add_argument('--glb')
     ap.add_argument('--blend')
     ap.add_argument('--shot', default='hero')
     ap.add_argument('--size', default='1600x1000')
     ap.add_argument('--samples', type=int, default=96)
-    a = ap.parse_args(argv)
+    return ap.parse_args(argv)
 
+
+def main():
+    a = parse_args()
     groups = {
         'Base': build_base() + build_road(),
         'Viaduct': build_viaduct(),
@@ -883,6 +907,11 @@ def main():
         'Depot': build_depot(),
         'StreetLife': build_street_life(),
     }
+    finish(groups, a)
+
+
+def finish(groups, a, shots=None):
+    """Lays out UVs, merges each group into few meshes under a named empty, then saves, exports or renders."""
     world_uvs()
     groups = {name: merge(objs, name.lower() + '_mesh') for name, objs in groups.items()}
     for name, objs in groups.items():
@@ -902,7 +931,7 @@ def main():
                                   export_lights=False, export_cameras=False, use_selection=False)
     if a.render:
         w, h = (int(v) for v in a.size.split('x'))
-        setup_camera(a.shot)
+        setup_camera(a.shot, shots)
         setup_render(a.render, w, h, a.samples)
         bpy.ops.render.render(write_still=True)
 
