@@ -440,15 +440,6 @@ def checkout():
         o.append(text(label, (x, y - 1.42, 3.9), 0.62, M['white'], name='kiosk_text'))
         o.append(box((6.6, 3.0, 0.3), (x, y, 0.5), M['concreteDark'], name='kiosk_plinth'))
     o.append(paving(0, FRONT_Y, 40, 5.0))
-    # buffer stop at the end of the line, on the deck
-    bx = 30.5
-    o.append(box((1.0, 3.2, 1.6), (bx, TRACK_Y, DECK_Z + 1.6), M['tomato'], bevel=0.1, name='buffer_block'))
-    for dy in (-0.72, 0.72):
-        o.append(cyl(0.3, 0.8, (bx - 0.8, TRACK_Y + dy, DECK_Z + 1.65), M['steel'], verts=16, rot=(0, math.radians(90), 0), name='buffer'))
-        o.append(cyl(0.42, 0.1, (bx - 1.2, TRACK_Y + dy, DECK_Z + 1.65), M['ink'], verts=20, rot=(0, math.radians(90), 0), name='buffer_pad'))
-    o.append(box((0.3, 0.3, 2.6), (bx + 0.2, TRACK_Y - 1.7, DECK_Z + 2.0), M['ink'], name='end_post'))
-    o.append(box((1.6, 0.15, 1.0), (bx + 0.2, TRACK_Y - 1.8, DECK_Z + 3.6), M['white'], name='end_board'))
-    o.append(text('END', (bx + 0.2, TRACK_Y - 1.9, DECK_Z + 3.6), 0.5, M['tomato'], name='end_text'))
     o += apartment(10.0, 17.0, 6.0, 5.0, 4, M['plasterDeep'], M['tomato'], 'COURIER')
     o += apartment(20.0, 16.5, 6.5, 5.0, 5, M['plaster'], M['sun'], 'TICKETS', fire_escape=True)
     o += trees([(-30, 7.5), (2, 20), (28, 21), (30, 9), (-28, -18.0), (26, -18.0)])

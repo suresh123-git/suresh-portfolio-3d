@@ -43,7 +43,7 @@ python3 tools/fetch_polyhaven.py 2k                       # textures, sky and mo
 python blender/build_block.py --render out.png --shot hero  # a Cycles render (shots: hero side depot apts street)
 python blender/build_block.py --glb renders/block01.glb     # web export: simplified models, flat leaves
 npx @gltf-transform/cli optimize renders/block01.glb site/public/models/block01.glb \
-  --compress meshopt --join false --flatten false --instance false --texture-compress webp --texture-size 512
+  --compress meshopt --join false --flatten false --instance false --palette false --texture-compress webp --texture-size 512
 ```
 
 Web exports leave out render-only models (the scanned jacaranda trees) and simplify the rest.

@@ -1,0 +1,219 @@
+// The curved pieces between blocks, and the park in the middle of the loop. Built here rather than in
+// Blender because their shape follows from the ring; they reuse the Blender kit's own materials.
+import { useEffect, useMemo, useState } from 'react'
+import * as THREE from 'three'
+import { getModel, material } from './model.js'
+import { N, R, corner, outward } from './ring.js'
+import { DECK_Y, TRACK_Z } from './layout.js'
+import { Label } from './Kit.jsx'
+
+const STEPS = 20
+// The inner edge of the corner stops short of the block's back edge: the curve is too tight there
+// (the park underneath fills the sliver).
+const INNER = TRACK_Z - 17.5
+
+// A band of the corner between offsets z0 and z1 (block frame: z out of the ring) at height y,
+// with optional walls hanging down from its inner and outer edges. UVs in world units / tile.
+function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
+  const pos = []
+  const uv = []
+  const idx = []
+  const rows = []
+  for (let j = 0; j <= STEPS; j++) {
+    const s = j / STEPS
+    const p = k.at(s)
+    const n = outward(k.tan(s))
+    const a = p.clone().addScaledVector(n, z0 - TRACK_Z)
+    const b = p.clone().addScaledVector(n, z1 - TRACK_Z)
+    rows.push([a, b])
+  }
+  const quad = (v0, v1, v2, v3) => {
+    // v0..v3 around a quad; two triangles
+    const base = pos.length / 3
+    for (const v of [v0, v1, v2, v3]) { pos.push(v[0], v[1], v[2]); uv.push(v[3], v[4]) }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  }
+  for (let j = 0; j < STEPS; j++) {
+    const [a0, b0] = rows[j]
+    const [a1, b1] = rows[j + 1]
+    const v = (q) => [q.x, y, q.y, q.x / tile, q.y / tile]
+    quad(v(a0), v(a1), v(b1), v(b0))
+    const wall = (p0, p1, depth) => {
+      const d0 = 0
+      const d1 = p0.distanceTo(p1) / tile
+      quad([p0.x, y, p0.y, d0, y / tile], [p0.x, y - depth, p0.y, d0, (y - depth) / tile],
+        [p1.x, y - depth, p1.y, d1, (y - depth) / tile], [p1.x, y, p1.y, d1, y / tile])
+    }
+    if (outer) wall(b0, b1, outer)
+    if (inner) wall(a1, a0, inner)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  // make the top face up: flip the winding if it came out facing down
+  const nrm = g.getAttribute('normal')
+  if (nrm.getY(0) < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]
+    g.setIndex(idx)
+    g.computeVertexNormals()
+  }
+  return g
+}
+
+// Every corner is the same shape turned 45 degrees, so build one (corner 0) and rotate copies.
+function useCornerParts() {
+  const [mats, setMats] = useState(null)
+  useEffect(() => {
+    let live = true
+    getModel('kit').then(() => {
+      if (!live) return
+      const m = (n, fallback) => material(n) || new THREE.MeshStandardMaterial({ color: fallback })
+      setMats({
+        grass: m('grass', '#5e9e3e'), wood: m('wood', '#7a4a2a'), pave: m('pave', '#d9cbb0'), asphalt: m('asphalt', '#4a4540'),
+        concrete: m('concrete', '#e8e2d8'), concreteDark: m('concreteDark', '#c8bdb0'), gravel: m('gravel', '#b8ad9f'),
+        rail: m('rail', '#6c6f73'), sleeper: m('woodDark', '#5a3d26'), line: m('lineWhite', '#f7f2e6'),
+      })
+    })
+    return () => { live = false }
+  }, [])
+  const parts = useMemo(() => {
+    const k = corner(0)
+    const D = DECK_Y
+    const list = [
+      ['grass', band(k, INNER, 22, 0.3, { tile: 4, outer: 0.3 })],
+      ['wood', band(k, 22, 23, 0.0, { tile: 8, outer: 2.4 })],
+      ['pave', band(k, 1, 3.5, 0.4, { tile: 3 })],
+      ['asphalt', band(k, 3.5, 11.5, 0.42, { tile: 3 })],
+      ['pave', band(k, 11.5, 15.65, 0.4, { tile: 3 })],
+      ['concrete', band(k, -5.6, 0.4, D + 0.45, { tile: 5, outer: 0.9, inner: 0.9 })],
+      ['gravel', band(k, -4.1, -1.1, D + 0.65, { tile: 1.6, outer: 0.2, inner: 0.2 })],
+      ['concreteDark', band(k, 0.075, 0.425, D + 1.15, { tile: 5, outer: 0.8, inner: 0.8 })],
+      ['concreteDark', band(k, -5.625, -5.275, D + 1.15, { tile: 5, outer: 0.8, inner: 0.8 })],
+    ]
+    for (const dz of [-0.72, 0.72]) list.push(['rail', band(k, TRACK_Z + dz - 0.07, TRACK_Z + dz + 0.07, D + 0.95, { tile: 1, outer: 0.18, inner: 0.18 })])
+    // sleepers, road dashes and a pier, placed along the curve
+    const sleepers = []
+    const dashes = []
+    for (let j = 0; j <= 18; j++) {
+      const s = (j + 0.5) / 19
+      const p = k.at(s)
+      const t = k.tan(s)
+      sleepers.push({ p, a: Math.atan2(-t.y, t.x) })
+    }
+    for (const s of [0.25, 0.75]) {
+      const n = outward(k.tan(s))
+      const p = k.at(s).clone().addScaledVector(n, 7.5 - TRACK_Z)
+      const t = k.tan(s)
+      dashes.push({ p, a: Math.atan2(-t.y, t.x) })
+    }
+    const mid = k.at(0.5)
+    const midT = k.tan(0.5)
+    return { list, sleepers, dashes, pier: { p: mid, a: Math.atan2(-midT.y, midT.x) } }
+  }, [])
+  return mats && { ...parts, mats }
+}
+
+function Corner({ parts, angle }) {
+  const { list, sleepers, dashes, pier, mats } = parts
+  return (
+    <group rotation={[0, angle, 0]}>
+      {list.map(([m, g], i) => <mesh key={i} geometry={g} material={mats[m]} receiveShadow castShadow={m !== 'grass' && m !== 'asphalt'} />)}
+      {sleepers.map(({ p, a }, i) => (
+        <mesh key={i} position={[p.x, DECK_Y + 0.71, p.y]} rotation={[0, a, 0]} material={mats.sleeper} receiveShadow>
+          <boxGeometry args={[0.35, 0.12, 2.6]} />
+        </mesh>
+      ))}
+      {dashes.map(({ p, a }, i) => (
+        <mesh key={i} position={[p.x, 0.44, p.y]} rotation={[0, a, 0]} material={mats.line}>
+          <boxGeometry args={[2, 0.02, 0.2]} />
+        </mesh>
+      ))}
+      <group position={[pier.p.x, 0, pier.p.y]} rotation={[0, pier.a, 0]}>
+        <mesh position={[0, (DECK_Y - 0.3) / 2 + 0.3, 0]} material={mats.concrete} castShadow receiveShadow>
+          <boxGeometry args={[1.3, DECK_Y - 0.3, 2.4]} />
+        </mesh>
+        <mesh position={[0, DECK_Y - 0.7, 0]} material={mats.concreteDark} castShadow>
+          <boxGeometry args={[2.0, 0.6, 5.2]} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+export function Corners() {
+  const parts = useCornerParts()
+  if (!parts) return null
+  // corner 0 joins block 0 to block 1; corner i is the same piece turned by i * 45 degrees
+  return Array.from({ length: N }, (_, i) => <Corner key={i} parts={parts} angle={i * (Math.PI * 2) / N} />)
+}
+
+// ---- the park in the middle of the loop: a lawn, a lake with an island sign, and trees
+const TREES = (() => {
+  const out = []
+  let seed = 11
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let k = 0; k < 70; k++) {
+    const a = rnd() * Math.PI * 2
+    const r = 40 + rnd() * 32
+    out.push([Math.cos(a) * r, Math.sin(a) * r, 1 + rnd() * 0.9, rnd()])
+  }
+  return out
+})()
+
+export function Park() {
+  const leafCols = ['#5f9e45', '#7bb24f', '#4a8a3c']
+  const apothem = R - 22 + 1.5 // reaches just under the blocks' back edges
+  const radius = apothem / Math.cos(Math.PI / N)
+  return (
+    <group>
+      <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, Math.PI / N]} receiveShadow>
+        <circleGeometry args={[radius, N]} />
+        <meshStandardMaterial color="#5a9a3b" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, -1.1, 0]} rotation={[0, Math.PI / N, 0]}>
+        <cylinderGeometry args={[radius, radius, 2.4, N]} />
+        <meshStandardMaterial color="#7a4a2a" roughness={0.7} />
+      </mesh>
+      {/* lake with a stone rim */}
+      <mesh position={[0, 0.26, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <ringGeometry args={[27, 29, 64]} />
+        <meshStandardMaterial color="#d8d0c4" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[27.5, 64]} />
+        <meshStandardMaterial color="#3f8fb5" roughness={0.08} metalness={0.15} />
+      </mesh>
+      {/* island with the city sign */}
+      <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[9, 10, 0.8, 40]} />
+        <meshStandardMaterial color="#6aa84a" roughness={0.95} />
+      </mesh>
+      <group position={[0, 0.9, 0]}>
+        <mesh position={[0, 2.2, 0]} castShadow>
+          <boxGeometry args={[14, 4.4, 0.8]} />
+          <meshStandardMaterial color="#2b1d16" roughness={0.5} />
+        </mesh>
+        <Label size={1.7} position={[0, 2.9, 0.42]} color="#ffcf4d">SURESH</Label>
+        <Label size={0.9} position={[0, 1.4, 0.42]} color="#fdf6e3">METRO CITY</Label>
+        <group rotation={[0, Math.PI, 0]}>
+          <Label size={1.7} position={[0, 2.9, 0.42]} color="#ffcf4d">SURESH</Label>
+          <Label size={0.9} position={[0, 1.4, 0.42]} color="#fdf6e3">METRO CITY</Label>
+        </group>
+      </group>
+      {TREES.map(([x, z, s, c], i) => (
+        <group key={i} position={[x, 0.2, z]} scale={s}>
+          <mesh position={[0, 0.9, 0]} castShadow>
+            <cylinderGeometry args={[0.2, 0.25, 1.8, 8]} />
+            <meshStandardMaterial color="#6b4a30" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 2.8, 0]} castShadow>
+            <icosahedronGeometry args={[1.5, 1]} />
+            <meshStandardMaterial color={leafCols[Math.floor(c * 3)]} roughness={0.9} flatShading />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}

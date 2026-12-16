@@ -1,10 +1,12 @@
 // One district per station. Every block is modelled in Blender: a shared street kit (base, road, viaduct,
 // station, street furniture) cloned under each district, plus the district's own model with its landmark.
 // The page adds what changes with the data: item banners, photos, labels and the click targets.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
 import { Base, Box, Label, Platform, Viaduct } from './Kit.jsx'
-import { loadModel, shareMaterials } from './model.js'
+import { getModel } from './model.js'
 import { DECK_Y, TRACK_Z, palette } from './layout.js'
 
 const hover = {
@@ -111,33 +113,68 @@ function Terminus({ onPick }) {
   ))
 }
 
+// Pools of warm light on the ground under the street lamps, faded in at night (cheap: no real lights).
+let poolTex
+function poolTexture() {
+  if (poolTex) return poolTex
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  grad.addColorStop(0, 'rgba(255,214,150,1)')
+  grad.addColorStop(0.35, 'rgba(255,190,110,0.55)')
+  grad.addColorStop(1, 'rgba(255,170,80,0)')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 128, 128)
+  poolTex = new THREE.CanvasTexture(c)
+  poolTex.colorSpace = THREE.SRGBColorSpace
+  return poolTex
+}
+
+function LampPools({ lamps, night }) {
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), [])
+  const halo = useMemo(() => new THREE.SpriteMaterial({ map: poolTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), [])
+  const seen = useRef(-1)
+  useFrame(() => {
+    const f = night.current
+    if (f === seen.current) return
+    seen.current = f
+    mat.opacity = 0.7 * f
+    halo.opacity = 0.9 * f
+    mat.visible = halo.visible = f > 0.01
+  })
+  if (!lamps?.length) return null
+  return lamps.map((p, i) => (
+    <group key={i}>
+      <mesh position={[p.x, 0.47, p.z]} rotation={[-Math.PI / 2, 0, 0]} material={mat} renderOrder={2}>
+        <planeGeometry args={[13, 13]} />
+      </mesh>
+      <sprite position={[p.x, p.y, p.z]} scale={[2.2, 2.2, 1]} material={halo} />
+    </group>
+  ))
+}
+
 const overlays = { entrance: Entrance, ailab: AiLab, moonlight: Moonlight, stack: Bazaar, reviews: Park, checkout: Terminus }
 const withBanners = ['entrance', 'akrivia', 'coforge', 'ailab', 'moonlight']
 
-// Loads one model (once) and gives back its scene, ready to draw, or a clone of it for the kit.
+// Loads one model (once) and gives back its scene, or a clone of it (the kit is shared by every block).
 function useModel(name, load, clone = false) {
   const [root, setRoot] = useState(null)
   useEffect(() => {
     if (!load || !name) return
     let live = true
-    loadModel(name).then((gltf) => {
+    getModel(name).then((scene) => {
       if (!live) return
-      const scene = gltf.scene
-      if (!scene.userData.prepared) {
-        shareMaterials(scene)
-        // the train runs the whole line, so it leaves the Akrivia block and joins the world
-        scene.userData.train = scene.getObjectByName('Train')
-        scene.userData.train?.removeFromParent()
-        scene.userData.prepared = true
-      }
-      setRoot(clone ? scene.clone(true) : scene)
+      const r = clone ? scene.clone(true) : scene
+      r.userData = scene.userData
+      setRoot(r)
     })
     return () => { live = false }
   }, [name, load, clone])
   return root
 }
 
-export function District({ stop, onPick, onTrain, load }) {
+export function District({ stop, onPick, onTrain, load, night }) {
   const color = palette[stop.color] || palette.sun
   const akrivia = stop.id === 'akrivia'
   const kit = useModel(akrivia ? null : 'kit', load, true)
@@ -151,6 +188,7 @@ export function District({ stop, onPick, onTrain, load }) {
         <>
           {kit && <primitive object={kit} />}
           <primitive object={own} />
+          <LampPools lamps={[...(kit?.userData.lamps || []), ...(own.userData.lamps || [])]} night={night} />
         </>
       ) : (
         <>

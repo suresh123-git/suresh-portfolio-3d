@@ -50,11 +50,12 @@ function Items({ stop, picked, setPicked }) {
   )
 }
 
-function Panel({ stop, picked, setPicked }) {
+function Panel({ stop, picked, setPicked, onHide }) {
   // on phones the panel opens as a short card; "Details" unfolds the rest (always open on wider screens)
   const [open, setOpen] = useState(picked !== null)
   return (
     <article className={`panel c-${stop.color} ${open || picked !== null ? 'open' : ''}`} aria-live="polite">
+      <button className="hide" onClick={onHide} aria-label="Hide the station card" title="Hide card">›</button>
       <p className="kicker">{stop.kicker}</p>
       <h1>{stop.title}</h1>
       {stop.role && <p className="role">{stop.role}</p>}
@@ -97,9 +98,9 @@ function Panel({ stop, picked, setPicked }) {
   )
 }
 
-export default function Overlay({ stops, target, at, picked, setPicked, go, step, playing, setPlaying, ready }) {
-  const stop = stops[target]
-  const next = stops[target + 1]
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, cardOpen, setCardOpen, overview, setOverview, night, toggleNight }) {
+  const stop = stops[here]
+  const next = stops[(here + 1) % stops.length]
   const moving = at === null
   return (
     <>
@@ -108,43 +109,55 @@ export default function Overlay({ stops, target, at, picked, setPicked, go, step
           <span className="logo">M</span> Suresh <small>Metro</small>
         </a>
         <nav>
+          <button className={`pill ${overview ? 'on' : ''}`} aria-pressed={overview} onClick={() => setOverview(!overview)}>
+            {overview ? 'Back to station' : 'Whole city'}
+          </button>
+          <button className="pill" aria-pressed={night} onClick={toggleNight} aria-label={night ? 'Switch to day' : 'Switch to night'}>
+            {night ? '☀ Day' : '☾ Night'}
+          </button>
           <a href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
           <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
           <a href={profile.portfolio} target="_blank" rel="noreferrer">Classic site</a>
         </nav>
       </header>
 
-      {!moving && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} />}
+      {!moving && !overview && cardOpen && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} />}
+      {!moving && !overview && !cardOpen && (
+        <button className={`tab c-${stop.color}`} onClick={() => setCardOpen(true)}>
+          <span>‹</span> {stop.no} · {stop.label}
+        </button>
+      )}
 
       <nav className="display" aria-label="Metro">
         <ol className="map">
           {stops.map((s, i) => (
-            <li key={s.id} className={`${i === target ? 'here' : ''} ${i < target ? 'past' : ''} c-${s.color}`}>
-              <button onClick={() => go(i)} aria-current={i === target ? 'location' : undefined} title={`${s.no} · ${s.label}`}>
+            <li key={s.id} className={`${i === here ? 'here' : ''} c-${s.color}`}>
+              <button onClick={() => go(i)} aria-current={i === here ? 'location' : undefined} title={`${s.no} · ${s.label}`}>
                 <i />
                 <span>{s.label}</span>
               </button>
             </li>
           ))}
+          <li className="loop" aria-hidden="true"><span>↻</span></li>
         </ol>
         <div className="board">
-          <button className="arrow" onClick={() => step(-1)} disabled={target === 0} aria-label="Previous station">◀</button>
+          <button className="arrow" onClick={() => step(-1)} aria-label="Previous station">◀</button>
           <div className="slots" role="status">
             <div className={`slot c-${stop.color}`}>
-              <span>{moving ? 'Next stop' : 'Now at'}</span>
+              <span>{overview ? 'Train at' : moving ? 'Next stop' : 'Now at'}</span>
               <b>{stop.no} · {stop.label}</b>
             </div>
             <div className="slot then">
               <span>{moving ? 'Then' : 'Next'}</span>
-              <b>{next ? `${next.no} · ${next.label}` : 'End of the line'}</b>
+              <b>{next.no} · {next.label}{here === stops.length - 1 ? ' ↻' : ''}</b>
             </div>
           </div>
-          <button className="arrow go" onClick={() => step(1)} disabled={target === stops.length - 1} aria-label="Next station">▶</button>
+          <button className="arrow go" onClick={() => step(1)} aria-label="Next station">▶</button>
           <button className="auto" aria-pressed={playing} onClick={() => setPlaying(!playing)}>
             {playing ? '❚❚ Pause' : '▶ Auto ride'}
           </button>
         </div>
-        {!moving && <p className="hint">Drag the city to look around</p>}
+        {!moving && <p className="hint">{overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}
       </nav>
 
       <div className={`loading ${ready ? 'done' : ''}`} aria-hidden={ready}>

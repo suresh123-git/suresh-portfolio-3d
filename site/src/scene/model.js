@@ -1,5 +1,6 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import * as THREE from 'three'
 
 // Loads a district model once. Models ship as .glb; where a host only serves text (the claude.ai preview),
 // the same bytes ship base64-encoded as .glb.b64.txt.
@@ -29,19 +30,13 @@ async function fetchBytes(url, onProgress) {
   return out.buffer
 }
 
-export function loadModel(name, onProgress) {
-  if (!cache.has(name)) {
-    const url = `./models/${name}${MODEL_EXT === '.txt' ? '.glb.b64.txt' : '.glb'}`
-    cache.set(name, fetchBytes(url, onProgress).then((buf) => loader.parseAsync(buf, './')))
-  }
-  return cache.get(name)
-}
-
-// Every district model carries its own copy of the shared materials (brick, plaster, concrete...).
+// Every model carries its own copy of the shared materials (brick, plaster, concrete...).
 // Keep one material per name across all models, so the GPU holds each texture once.
 const materials = new Map()
+export const material = (name) => materials.get(name)
+export const allMaterials = () => materials.values()
 
-export function shareMaterials(scene) {
+function shareMaterials(scene) {
   scene.traverse((o) => {
     if (!o.isMesh) return
     o.castShadow = true
@@ -55,5 +50,40 @@ export function shareMaterials(scene) {
       m.dispose()
     } else if (!have) materials.set(m.name, m)
   })
-  return scene
+}
+
+// Loads, shares materials, and notes what the page needs from the model:
+// the train (taken out of the Akrivia block: it runs the whole loop) and the street lamp bulbs.
+export function getModel(name) {
+  if (!cache.has(name)) {
+    const url = `./models/${name}${MODEL_EXT === '.txt' ? '.glb.b64.txt' : '.glb'}`
+    cache.set(name, fetchBytes(url).then((buf) => loader.parseAsync(buf, './')).then((gltf) => {
+      const scene = gltf.scene
+      const train = scene.getObjectByName('Train')
+      if (train) {
+        train.removeFromParent()
+        // the cars' windows light up at night, so they get their own glass
+        train.traverse((o) => {
+          if (o.isMesh && o.material.name === 'glass') {
+            o.material = o.material.clone()
+            o.material.name = 'trainGlass'
+          }
+        })
+      }
+      shareMaterials(scene)
+      if (train) shareMaterials(train)
+      scene.updateMatrixWorld(true)
+      const lamps = []
+      scene.traverse((o) => {
+        if (o.isMesh && o.material.name === 'street_lamp_01_glass') {
+          const box = new THREE.Box3().setFromObject(o)
+          lamps.push(box.getCenter(new THREE.Vector3()))
+        }
+      })
+      scene.userData.lamps = lamps
+      scene.userData.train = train
+      return scene
+    }))
+  }
+  return cache.get(name)
 }

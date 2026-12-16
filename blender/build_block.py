@@ -546,15 +546,17 @@ def train_car(x0, length, is_lead_front=False, is_lead_back=False):
 
 
 def build_train():
-    objs = []
+    """Three cars, each its own group (Car0 at the back, Car2 leading), so the page can steer every car
+    around a curve on its own. Each car's group sits at the car's centre on the track."""
+    cars = {}
     L, gap = 9.0, 0.6
     xs = [STATION_X - (L + gap), STATION_X, STATION_X + (L + gap)]
     for i, x in enumerate(xs):
-        objs += train_car(x, L, is_lead_front=(i == 2), is_lead_back=(i == 0))
-    for i in range(2):
-        gx = (xs[i] + xs[i + 1]) / 2
-        objs.append(box((gap + 0.3, 1.8, 2.2), (gx, TRACK_Y, DECK_Z + 0.95 + 0.55 + 1.35), M['rubber'], bevel=0.1, name='gangway'))
-    return objs
+        objs = train_car(x, L, is_lead_front=(i == 2), is_lead_back=(i == 0))
+        if i < 2:  # the gangway to the next car rides on this car's front end
+            objs.append(box((gap + 0.3, 1.8, 2.2), (x + (L + gap) / 2, TRACK_Y, DECK_Z + 0.95 + 0.55 + 1.35), M['rubber'], bevel=0.1, name='gangway'))
+        cars[f'Car{i}'] = (objs, (x, TRACK_Y, 0.0))
+    return cars
 
 
 def build_depot():
@@ -913,15 +915,28 @@ def main():
 def finish(groups, a, shots=None):
     """Lays out UVs, merges each group into few meshes under a named empty, then saves, exports or renders."""
     world_uvs()
-    groups = {name: merge(objs, name.lower() + '_mesh') for name, objs in groups.items()}
     for name, objs in groups.items():
         coll = collection(name)
-        move_to(objs, coll)
         # one empty per group, so the web page can find and move a whole group (e.g. drive the train)
         root = bpy.data.objects.new(name, None)
         coll.objects.link(root)
-        for o in objs:
-            o.parent = root
+        # a group can hold sub-groups {name: (objs, origin)}, each under its own empty at that origin
+        subs = objs if isinstance(objs, dict) else {None: (objs, (0, 0, 0))}
+        for sub, (parts, origin) in subs.items():
+            parts = merge(parts, (sub or name).lower() + '_mesh')
+            move_to(parts, coll)
+            parent = root
+            if sub:
+                parent = bpy.data.objects.new(sub, None)
+                coll.objects.link(parent)
+                parent.location = origin
+                parent.parent = root
+                bpy.context.view_layer.update()
+            for o in parts:
+                mw = o.matrix_world.copy()
+                o.parent = parent
+                o.matrix_parent_inverse = parent.matrix_world.inverted()
+                o.matrix_world = mw
     setup_world_and_light()
 
     if a.blend:
