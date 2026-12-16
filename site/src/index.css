@@ -122,7 +122,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-theme='night'] .hint { color: #a9b4cc; text-shadow: 0 1px 3px #000; }
 [data-theme='night'] .loading { color: #e9ecf5; }
 [data-theme='night'] .bar { background: rgba(255, 255, 255, 0.12); }
-[data-theme='night'] .btn.ghosted { color: #e9ecf5; border-color: #e9ecf5; }
+[data-theme='night'] .btn.ghosted { background: transparent; color: #e9ecf5; border-color: #e9ecf5; }
 
 @media (max-width: 700px) {
   .hide { display: none; }
