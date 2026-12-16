@@ -9,7 +9,8 @@ import { allMaterials, getModel, materialCount } from './model.js'
 import { prepareDoors } from './doors.js'
 import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
 
-const NightFx = lazy(() => import('./NightFx.jsx'))
+// if the file can't be fetched (say, a new deploy replaced it while the page was open), night simply has no glow
+const NightFx = lazy(() => import('./NightFx.jsx').catch(() => ({ default: () => null })))
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const CAR_OFFSETS = [-9.6, 0, 9.6] // car centres relative to the train's middle, back to front
@@ -30,6 +31,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
   const tween = useRef(null)
   const settled = useRef(false)
   const pad = useRef(0)
+  const padY = useRef(0)
   const awake = useRef(false)
   // doors open a moment after the train stops, and close as it sets off
   const doors = useMemo(() => (train ? prepareDoors(train) : null), [train])
@@ -99,28 +101,44 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       }
     }
 
-    // on wide screens the camera frames the station in the space beside the station card
+    // The station is framed in the free part of the screen: beside the card on wide screens, above
+    // the card and the board on phones. The camera's view is shifted (a view offset) rather than
+    // turned, and its aspect matches the shifted frame so nothing is stretched.
     const wide = size.width > 700
+    const portrait = size.width < size.height
     const flat = size.height <= 500 && size.width > size.height // a phone on its side: a narrower card
     const cardW = flat ? 300 + 24 : (size.width <= 960 ? 360 : 420) + 32
     const padWant = wide && cardOpen && !overview ? cardW : 0
-    pad.current += (padWant - pad.current) * (reduce ? 1 : 1 - Math.exp(-dt * 6))
+    // on phones the card and the board take about 240 px at the bottom (the board alone, about 120)
+    const padYWant = !wide && portrait && !overview ? (cardOpen ? 240 : 120) : 0
+    const follow = reduce ? 1 : 1 - Math.exp(-dt * 6)
+    pad.current += (padWant - pad.current) * follow
     if (Math.abs(padWant - pad.current) < 0.5) pad.current = padWant
-    if (pad.current > 0.5) camera.setViewOffset(size.width + pad.current, size.height, pad.current, 0, size.width, size.height)
-    else if (camera.view?.enabled) camera.clearViewOffset()
+    padY.current += (padYWant - padY.current) * follow
+    if (Math.abs(padYWant - padY.current) < 0.5) padY.current = padYWant
+    const W = size.width
+    const H = size.height
+    if (pad.current > 0.5 || padY.current > 0.5) {
+      camera.aspect = (W + pad.current) / (H + padY.current)
+      camera.setViewOffset(W + pad.current, H + padY.current, pad.current, padY.current, W, H)
+    } else if (camera.view?.enabled || Math.abs(camera.aspect - W / H) > 1e-4) {
+      camera.aspect = W / H
+      camera.clearViewOffset()
+    }
 
     const { p, t } = trackAt(s)
     const n = outward(t)
-    const portrait = size.width < size.height
-    const k = portrait ? 1.75 : 1
+    // On a tall screen, back off just enough that about 40 units (the train and its platform) span
+    // the screen's width: the full width of the block would leave everything small.
+    const fullAspect = (W + pad.current) / (H + padY.current)
+    const k = portrait ? Math.max(1, 40 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * fullAspect) / 69.4) : 1
     if (overview) {
       // a tall phone screen is narrow, so the whole ring needs a camera much further back
       look.set(0, portrait ? -30 : 0, 0)
       const d = portrait ? 300 : 190
       want.set(n.x * d, portrait ? 640 : 270, n.y * d)
     } else {
-      // on phones the card covers the lower half, so aim lower and the city sits in the top half
-      look.set(p.x + t.x * 2 + n.x * 0.6, portrait ? -16 : -2, p.y + t.y * 2 + n.y * 0.6)
+      look.set(p.x + t.x * 2 + n.x * 0.6, -2, p.y + t.y * 2 + n.y * 0.6)
       want.set(look.x + (-20 * t.x + 48 * n.x) * k, look.y + 46 * k, look.z + (-20 * t.y + 48 * n.y) * k)
     }
     const c = controls.current
@@ -139,8 +157,9 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
           c.maxAzimuthAngle = overview ? Infinity : az + 1.1
           c.minPolarAngle = Math.max(0.12, polar - 0.6)
           c.maxPolarAngle = Math.min(1.35, polar + 0.45)
-          c.minDistance = overview ? 120 : 28
-          c.maxDistance = overview ? 900 : 120
+          const dist = want.distanceTo(look)
+          c.minDistance = overview ? 120 : Math.min(28, dist * 0.4)
+          c.maxDistance = overview ? 900 : Math.max(120, dist * 1.4)
           c.enabled = true
           c.update()
         }
@@ -184,7 +203,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       doors.uniform.value = v * v * (3 - 2 * v)
       doors.inside.emissiveIntensity = 0.1 + 1.4 * f
     }
-    awake.current = !!(tween.current || !settled.current || pad.current !== padWant || doorMoving)
+    awake.current = !!(tween.current || !settled.current || pad.current !== padWant || padY.current !== padYWant || doorMoving)
     if (awake.current) state.invalidate()
     fogColor.copy(DAY.bg).lerp(NIGHT.bg, f)
     if (scene.background?.isColor) scene.background.copy(fogColor)
@@ -246,21 +265,24 @@ function NightCycle({ isNight, night, reduce }) {
   return null
 }
 
-// Watches how fast frames draw while something moves; if a device keeps falling under ~30 fps,
-// it asks once for the light version (lower resolution, smaller shadows, no glow pass).
-function Pace({ onSlow }) {
-  const run = useRef({ n: 0, t: 0, bad: 0, done: false })
+// Watches how fast frames draw while something moves; if a device keeps falling under ~24 fps,
+// it asks once for the light version (lower resolution, smaller shadows, no glow pass). The first
+// seconds don't count: shaders and textures are still being set up then, on every device.
+function Pace({ onSlow, ready }) {
+  const run = useRef({ n: 0, t: 0, bad: 0, done: false, since: 0 })
   useFrame((_, dt) => {
     const r = run.current
-    if (r.done || dt > 0.25) return // a frame after a pause says nothing about speed
+    if (r.done || !ready || dt > 0.25) return // a frame after a pause says nothing about speed
+    r.since += dt
+    if (r.since < 6) return
     r.n += 1
     r.t += dt
     if (r.n < 60) return
-    const slow = r.t / r.n > 1 / 30
+    const slow = r.t / r.n > 1 / 24
     r.bad = slow ? r.bad + 1 : 0
     r.n = 0
     r.t = 0
-    if (r.bad >= 2) { r.done = true; onSlow() }
+    if (r.bad >= 3) { r.done = true; onSlow() }
   })
   return null
 }
@@ -339,7 +361,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       <Environment />
       <NightCycle isNight={isNight} night={night} reduce={reduce} />
       <Warmup go={warm && !!train} onDone={onWarm} />
-      {!low && <Pace onSlow={onSlow} />}
+      {!low && <Pace onSlow={onSlow} ready={ready} />}
       {dark && <Stars radius={420} depth={120} count={low ? 1200 : 2500} factor={7} saturation={0} fade speed={0.4} />}
       <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} night={night} low={low} />
       {stops.map((s, i) => {
@@ -352,7 +374,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
         )
       })}
       <Corners />
-      <Park />
+      <Park onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
       {dark && !low && <Suspense fallback={null}><NightFx /></Suspense>}
     </>

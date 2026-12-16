@@ -162,7 +162,69 @@ const TREES = (() => {
   return out
 })()
 
-export function Park() {
+// A silver cup on a plinth in the middle of the park, for the national runner-up place at Google
+// Build with AI: Code for Communities 2026. Two faces of the plinth carry the result, two the city's
+// name. Tap it to ride to the AI Lab station, which tells the story.
+const CUP = [
+  [0, 0], [0.75, 0], [0.8, 0.35], [0.55, 0.8], [0.38, 1.4], [0.38, 2.4], [0.85, 2.65], [0.85, 2.85],
+  [0.4, 3.1], [0.45, 3.4], [1.3, 3.75], [2.2, 4.5], [2.75, 5.7], [2.95, 7.0], [3.05, 7.6], [2.9, 7.65], [2.75, 7.1],
+].map(([x, y]) => new THREE.Vector2(x, y))
+const PLINTH_R = 3.4
+const FACE = PLINTH_R * Math.cos(Math.PI / 8) // distance from the centre to an octagon face
+
+function Trophy({ onClick }) {
+  const silver = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dfe3ea', metalness: 1, roughness: 0.18, envMapIntensity: 1.6, side: THREE.DoubleSide }), [])
+  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f2c14e', metalness: 1, roughness: 0.3 }), [])
+  const ink = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1d16', roughness: 0.5 }), [])
+  const faces = [
+    [0, ['2nd in India', 'Google Build with AI 2026'], ['#ffcf4d', '#fdf6e3']],
+    [Math.PI, ['2nd in India', 'Google Build with AI 2026'], ['#ffcf4d', '#fdf6e3']],
+    [Math.PI / 2, ['SURESH', 'METRO CITY'], ['#ffcf4d', '#fdf6e3']],
+    [-Math.PI / 2, ['SURESH', 'METRO CITY'], ['#ffcf4d', '#fdf6e3']],
+  ]
+  return (
+    <group position={[0, 0.9, 0]} scale={2.6}
+      onClick={(e) => { e.stopPropagation(); if (e.delta < 8) onClick?.() }}
+      onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { document.body.style.cursor = '' }}>
+      {/* plinth: dark octagon with a gold band */}
+      <mesh position={[0, 1.7, 0]} rotation={[0, Math.PI / 8, 0]} material={ink} castShadow receiveShadow>
+        <cylinderGeometry args={[PLINTH_R, PLINTH_R + 0.3, 3.4, 8]} />
+      </mesh>
+      <mesh position={[0, 3.5, 0]} rotation={[0, Math.PI / 8, 0]} material={gold} castShadow>
+        <cylinderGeometry args={[PLINTH_R - 0.3, PLINTH_R, 0.3, 8]} />
+      </mesh>
+      {faces.map(([ry, [big, small], [c1, c2]], i) => (
+        <group key={i} rotation={[0, ry, 0]}>
+          <Label size={big.length > 8 ? 0.62 : 0.8} position={[0, 2.25, FACE + 0.08]} color={c1} maxWidth={2.5}>{big}</Label>
+          <Label size={0.3} position={[0, 1.15, FACE + 0.1]} color={c2} maxWidth={2.5}>{small}</Label>
+        </group>
+      ))}
+      {/* the cup */}
+      <group position={[0, 3.65, 0]} scale={1.35}>
+        <mesh material={silver} castShadow>
+          <latheGeometry args={[CUP, 48]} />
+        </mesh>
+        {[1, -1].map((side) => (
+          <mesh key={side} position={[side * 2.75, 5.5, 0]} rotation={[0, 0, side > 0 ? -Math.PI / 2 : Math.PI / 2]} material={silver} castShadow>
+            <torusGeometry args={[1.05, 0.2, 12, 24, Math.PI]} />
+          </mesh>
+        ))}
+        {/* a gold "2" medallion on the front and back of the bowl */}
+        {[0, Math.PI].map((ry) => (
+          <group key={ry} rotation={[0, ry, 0]}>
+            <mesh position={[0, 5.2, 2.62]} rotation={[Math.PI / 2 - 0.36, 0, 0]} material={gold}>
+              <cylinderGeometry args={[0.85, 0.85, 0.12, 32]} />
+            </mesh>
+            <Label size={1.1} position={[0, 5.2, 2.72]} rotation={[-0.36, 0, 0]} color="#2b1d16">2</Label>
+          </group>
+        ))}
+      </group>
+    </group>
+  )
+}
+
+export function Park({ onTrophy }) {
   const leafCols = ['#5f9e45', '#7bb24f', '#4a8a3c']
   const apothem = R - 22 + 1.5 // reaches just under the blocks' back edges
   const radius = apothem / Math.cos(Math.PI / N)
@@ -185,23 +247,12 @@ export function Park() {
         <circleGeometry args={[27.5, 64]} />
         <meshStandardMaterial color="#3f8fb5" roughness={0.08} metalness={0.15} />
       </mesh>
-      {/* island with the city sign */}
+      {/* island with the trophy: 2nd in India at Google Build with AI 2026 */}
       <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[9, 10, 0.8, 40]} />
+        <cylinderGeometry args={[11.5, 12.5, 0.8, 40]} />
         <meshStandardMaterial color="#6aa84a" roughness={0.95} />
       </mesh>
-      <group position={[0, 0.9, 0]}>
-        <mesh position={[0, 2.2, 0]} castShadow>
-          <boxGeometry args={[14, 4.4, 0.8]} />
-          <meshStandardMaterial color="#2b1d16" roughness={0.5} />
-        </mesh>
-        <Label size={1.7} position={[0, 2.9, 0.42]} color="#ffcf4d">SURESH</Label>
-        <Label size={0.9} position={[0, 1.4, 0.42]} color="#fdf6e3">METRO CITY</Label>
-        <group rotation={[0, Math.PI, 0]}>
-          <Label size={1.7} position={[0, 2.9, 0.42]} color="#ffcf4d">SURESH</Label>
-          <Label size={0.9} position={[0, 1.4, 0.42]} color="#fdf6e3">METRO CITY</Label>
-        </group>
-      </group>
+      <Trophy onClick={onTrophy} />
       {TREES.map(([x, z, s, c], i) => (
         <group key={i} position={[x, 0.2, z]} scale={s}>
           <mesh position={[0, 0.9, 0]} castShadow>

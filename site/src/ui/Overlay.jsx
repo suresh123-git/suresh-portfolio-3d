@@ -1,9 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { build, profile } from '../data.js'
 import Story from './Story.jsx'
 
 /* global __BUILD_DATE__ */
 const updated = typeof __BUILD_DATE__ === 'undefined' ? null : new Date(__BUILD_DATE__)
+
+// Sound and the links. On wide screens they sit in the top bar; on phones they fold into a ☰ menu.
+function Extras({ sound, toggleSound }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef()
+  useEffect(() => {
+    if (!open) return
+    const away = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc) }
+  }, [open])
+  return (
+    <div className="extras-wrap" ref={ref}>
+      <button className="pill menu-btn" aria-expanded={open} aria-controls="extras" aria-label="More: sound, résumé, LinkedIn, skip the ride" onClick={() => setOpen(!open)}>
+        {open ? '×' : '☰'}
+      </button>
+      <div id="extras" className={`extras ${open ? 'open' : ''}`}>
+        <button className={`pill ${sound ? 'on' : ''}`} aria-pressed={sound} onClick={toggleSound} aria-label="Train sounds" title={sound ? 'Train sounds are on' : 'Train sounds are off'}>
+          ♪<span className="menu-text"> Sound {sound ? 'on' : 'off'}</span><span className="bar-text"> Sound</span>
+        </button>
+        <a href={profile.resume} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Résumé</a>
+        <a href={profile.linkedin} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>LinkedIn</a>
+        <a href={profile.portfolio}>Skip the ride</a>
+      </div>
+    </div>
+  )
+}
 
 // "Open to roles": at the Entrance and the Checkout
 function Hiring() {
@@ -136,7 +165,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
       <button className="skip" onClick={() => { setCardOpen(true); requestAnimationFrame(() => document.getElementById('card')?.focus()) }}>Skip to the station details</button>
       <header className="top">
         <a className="brand" href="#entrance" onClick={(e) => { e.preventDefault(); restart() }}>
-          <span className="logo">M</span> Suresh <small>Metro</small>
+          <span className="logo">LS</span> Suresh <small>Metro</small>
         </a>
         <nav>
           {(here !== 0 || overview) && (
@@ -148,12 +177,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
           <button className="pill" aria-pressed={night} onClick={toggleNight} aria-label={night ? 'Switch to day' : 'Switch to night'}>
             {night ? '☀' : '☾'}<span className="pill-text">{night ? ' Day' : ' Night'}</span>
           </button>
-          <button className={`pill ${sound ? 'on' : ''}`} aria-pressed={sound} onClick={toggleSound} aria-label="Train sounds" title={sound ? 'Train sounds are on' : 'Train sounds are off'}>
-            ♪<span className="pill-text"> Sound</span>
-          </button>
-          <a href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
-          <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-          <a href={profile.portfolio}>Skip the ride</a>
+          <Extras sound={sound} toggleSound={toggleSound} />
         </nav>
       </header>
 
@@ -204,7 +228,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
 
       <div className={`loading ${ready ? 'done' : ''}`} aria-hidden={ready}>
         <div>
-          <span className="logo big">M</span>
+          <span className="logo big">LS</span>
           {failed ? (
             <>
               <p>The city didn’t arrive. Check your connection and try again.</p>

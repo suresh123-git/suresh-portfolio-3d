@@ -15,7 +15,7 @@ export default function Plain({ reason }) {
   return (
     <main className="plain">
       <header className="plain-top">
-        <span className="logo">M</span>
+        <span className="logo">LS</span>
         <div>
           <h1>{profile.fullName}</h1>
           <p className="role">{stops[0].role}</p>

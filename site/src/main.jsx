@@ -27,7 +27,7 @@ createRoot(document.getElementById('root')).render(
     {plain || !webgl ? (
       <Plain reason={plain ? null : 'This browser has 3D graphics (WebGL) turned off, so here is the text version.'} />
     ) : (
-      <Suspense fallback={<div className="loading"><div><span className="logo big">M</span><p>Building the city…</p></div></div>}>
+      <Suspense fallback={<div className="loading"><div><span className="logo big">LS</span><p>Building the city…</p></div></div>}>
         <App />
       </Suspense>
     )}

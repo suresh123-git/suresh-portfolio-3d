@@ -7,7 +7,7 @@ import { profile, stops } from './data.js'
 import { getModel, modelsFor, onProgress, progressOf } from './scene/model.js'
 import { chime, setSound, soundOn, startRumble, stopRumble } from './sound.js'
 
-// phones and tablets start at a lighter pixel ratio: a sharp enough picture for far less work
+// phones and tablets that can't keep up drop to 1.5 pixels per point, still sharp enough to read
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -174,7 +174,7 @@ export default function App() {
       <Canvas
         shadows
         frameloop="demand"
-        dpr={low ? 1 : coarse ? [1, 1.5] : [1, 2]}
+        dpr={low ? (coarse ? 1.5 : 1) : [1, 2]}
         camera={{ fov: 40, near: 0.5, far: 2000, position: [-20, 300, 260] }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       >
