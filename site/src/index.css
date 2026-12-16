@@ -259,6 +259,8 @@ body.plain-body #root { height: auto; }
 .extras-wrap { display: contents; }
 .extras { display: contents; }
 .menu-btn, .menu-text { display: none; }
+/* the supermarket link fits in the desktop bar only on wide screens; it's always in the phone menu */
+@media (max-width: 1439px) and (min-width: 701px) and (min-height: 501px) { .top nav .extras .wide-only { display: none; } }
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
   .extras-wrap { display: block; position: relative; }
   .menu-btn { display: inline-block; min-width: 38px; }

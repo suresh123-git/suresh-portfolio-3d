@@ -10,6 +10,8 @@ export const profile = {
   resumeFile: 'Suresh_Lingala_Backend.pdf',
   // The classic, scrollable portfolio.
   portfolio: 'https://sureshlingala.onrender.com',
+  // the same career as a 3D supermarket to walk through (repo: suresh-portfolio-store)
+  store: 'https://suresh-portfolio-store.onrender.com',
   // shown at the Entrance and the Checkout, and on the plain page
   hiring: {
     headline: 'Open to senior backend and agentic AI roles',

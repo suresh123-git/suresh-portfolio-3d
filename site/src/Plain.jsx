@@ -68,7 +68,7 @@ export default function Plain({ reason }) {
       ))}
       <footer className="plain-foot">
         <p>{build.title}: {build.lines.map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>
-        <p><a href="./">Ride the metro</a> · <a href={profile.portfolio}>Classic portfolio</a> · <a href={`mailto:${profile.email}`}>{profile.email}</a></p>
+        <p><a href="./">Ride the metro</a> · <a href={profile.portfolio} target="_blank" rel="noreferrer">Classic portfolio</a> · <a href={profile.store} target="_blank" rel="noreferrer">3D supermarket</a> · <a href={`mailto:${profile.email}`}>{profile.email}</a></p>
       </footer>
       {story && <Story story={story.story} color={story.color} onClose={() => setStory(null)} />}
     </main>

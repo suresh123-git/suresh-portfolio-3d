@@ -19,7 +19,7 @@ function Extras({ sound, toggleSound }) {
   }, [open])
   return (
     <div className="extras-wrap" ref={ref}>
-      <button className="pill menu-btn" aria-expanded={open} aria-controls="extras" aria-label="More: sound, résumé, LinkedIn, skip the ride" onClick={() => setOpen(!open)}>
+      <button className="pill menu-btn" aria-expanded={open} aria-controls="extras" aria-label="More: sound, résumé, LinkedIn, 3D supermarket, skip the ride" onClick={() => setOpen(!open)}>
         {open ? '×' : '☰'}
       </button>
       <div id="extras" className={`extras ${open ? 'open' : ''}`}>
@@ -28,7 +28,8 @@ function Extras({ sound, toggleSound }) {
         </button>
         <a href={profile.resume} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Résumé</a>
         <a href={profile.linkedin} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>LinkedIn</a>
-        <a href={profile.portfolio}>Skip the ride</a>
+        <a className="wide-only" href={profile.store} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>3D supermarket ↗</a>
+        <a href={profile.portfolio} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Skip the ride ↗</a>
       </div>
     </div>
   )
@@ -137,7 +138,7 @@ function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem }) {
         </div>
       )}
       {stop.checkout && <Contact restart={restart} />}
-      {stop.id === 'entrance' && <p className="small">Prefer to read? <a href={profile.portfolio}>Skip the ride</a> and see the classic portfolio.</p>}
+      {stop.id === 'entrance' && <p className="small">Prefer to read? <a href={profile.portfolio} target="_blank" rel="noreferrer">Skip the ride</a> for the classic portfolio, or <a href={profile.store} target="_blank" rel="noreferrer">walk the same career through a 3D supermarket</a>.</p>}
       {stop.id === 'entrance' && (
         <div className="build">
           <h2>{build.title}</h2>
@@ -234,7 +235,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
               <p>The city didn’t arrive. Check your connection and try again.</p>
               <p className="retry">
                 <button className="btn" onClick={retry}>Try again</button>
-                <a className="btn ghosted" href={profile.portfolio}>Open the classic site</a>
+                <a className="btn ghosted" href={profile.portfolio} target="_blank" rel="noreferrer">Open the classic site</a>
               </p>
             </>
           ) : (

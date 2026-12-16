@@ -170,34 +170,49 @@ const CUP = [
   [0.4, 3.1], [0.45, 3.4], [1.3, 3.75], [2.2, 4.5], [2.75, 5.7], [2.95, 7.0], [3.05, 7.6], [2.9, 7.65], [2.75, 7.1],
 ].map(([x, y]) => new THREE.Vector2(x, y))
 const PLINTH_R = 3.4
+// the bowl widens by about 0.46 per unit of height there, so its surface faces slightly down
+const MEDAL_TILT = Math.atan(0.46)
 const FACE = PLINTH_R * Math.cos(Math.PI / 8) // distance from the centre to an octagon face
 
 function Trophy({ onClick }) {
   const silver = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dfe3ea', metalness: 1, roughness: 0.18, envMapIntensity: 1.6, side: THREE.DoubleSide }), [])
-  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f2c14e', metalness: 1, roughness: 0.3 }), [])
+  // brighter and less mirror-like than real gold, so the "2" on it reads from far away
+  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffc93c', metalness: 0.45, roughness: 0.35, emissive: '#5a3a00', emissiveIntensity: 0.25 }), [])
   const ink = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1d16', roughness: 0.5 }), [])
-  const faces = [
-    [0, ['2nd in India', 'Google Build with AI 2026'], ['#ffcf4d', '#fdf6e3']],
-    [Math.PI, ['2nd in India', 'Google Build with AI 2026'], ['#ffcf4d', '#fdf6e3']],
-    [Math.PI / 2, ['SURESH', 'METRO CITY'], ['#ffcf4d', '#fdf6e3']],
-    [-Math.PI / 2, ['SURESH', 'METRO CITY'], ['#ffcf4d', '#fdf6e3']],
-  ]
+  const plate = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fdf6e3', roughness: 0.6 }), [])
+  // a cream plaque on four of the plinth's eight faces: the result on two, the city's name on two
+  const result = (
+    <>
+      <Label size={0.95} position={[0, 0.62, 0]} color="#2b1d16">2nd</Label>
+      <Label size={0.42} position={[0, -0.05, 0]} color="#e0472a">in India</Label>
+      <Label size={0.21} position={[0, -0.62, 0]} color="#5a4a3e" maxWidth={2} textAlign="center" lineHeight={1.15}>Google Build with AI 2026</Label>
+    </>
+  )
+  const name = (
+    <>
+      <Label size={0.58} position={[0, 0.35, 0]} color="#2b1d16">SURESH</Label>
+      <Label size={0.3} position={[0, -0.35, 0]} color="#0f9b8e">METRO CITY</Label>
+    </>
+  )
+  const faces = [[0, result], [Math.PI, result], [Math.PI / 2, name], [-Math.PI / 2, name]]
   return (
     <group position={[0, 0.9, 0]} scale={2.6}
       onClick={(e) => { e.stopPropagation(); if (e.delta < 8) onClick?.() }}
       onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { document.body.style.cursor = '' }}>
-      {/* plinth: dark octagon with a gold band */}
+      {/* plinth: a straight dark octagon (flat faces, so the plaques sit flush) with a gold band */}
       <mesh position={[0, 1.7, 0]} rotation={[0, Math.PI / 8, 0]} material={ink} castShadow receiveShadow>
-        <cylinderGeometry args={[PLINTH_R, PLINTH_R + 0.3, 3.4, 8]} />
+        <cylinderGeometry args={[PLINTH_R, PLINTH_R, 3.4, 8]} />
       </mesh>
       <mesh position={[0, 3.5, 0]} rotation={[0, Math.PI / 8, 0]} material={gold} castShadow>
         <cylinderGeometry args={[PLINTH_R - 0.3, PLINTH_R, 0.3, 8]} />
       </mesh>
-      {faces.map(([ry, [big, small], [c1, c2]], i) => (
+      {faces.map(([ry, text], i) => (
         <group key={i} rotation={[0, ry, 0]}>
-          <Label size={big.length > 8 ? 0.62 : 0.8} position={[0, 2.25, FACE + 0.08]} color={c1} maxWidth={2.5}>{big}</Label>
-          <Label size={0.3} position={[0, 1.15, FACE + 0.1]} color={c2} maxWidth={2.5}>{small}</Label>
+          <mesh position={[0, 1.75, FACE + 0.03]} material={plate}>
+            <boxGeometry args={[2.3, 2.5, 0.06]} />
+          </mesh>
+          <group position={[0, 1.75, FACE + 0.07]}>{text}</group>
         </group>
       ))}
       {/* the cup */}
@@ -210,13 +225,18 @@ function Trophy({ onClick }) {
             <torusGeometry args={[1.05, 0.2, 12, 24, Math.PI]} />
           </mesh>
         ))}
-        {/* a gold "2" medallion on the front and back of the bowl */}
+        {/* a gold "2" medallion on the front and back of the bowl, lying flat on its sloping side */}
         {[0, Math.PI].map((ry) => (
           <group key={ry} rotation={[0, ry, 0]}>
-            <mesh position={[0, 5.2, 2.62]} rotation={[Math.PI / 2 - 0.36, 0, 0]} material={gold}>
-              <cylinderGeometry args={[0.85, 0.85, 0.12, 32]} />
-            </mesh>
-            <Label size={1.1} position={[0, 5.2, 2.72]} rotation={[-0.36, 0, 0]} color="#2b1d16">2</Label>
+            <group position={[0, 5.15, 2.6]} rotation={[MEDAL_TILT, 0, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} material={gold}>
+                <cylinderGeometry args={[1.05, 1.05, 0.14, 40]} />
+              </mesh>
+              <mesh position={[0, 0, 0.075]} material={ink}>
+                <ringGeometry args={[0.88, 0.96, 40]} />
+              </mesh>
+              <Label size={1.45} position={[0, 0.02, 0.08]} color="#2b1d16">2</Label>
+            </group>
           </group>
         ))}
       </group>
