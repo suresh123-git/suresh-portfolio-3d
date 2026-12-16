@@ -93,7 +93,7 @@ outlines its banner, stall or bench in 3D. The train's doors open at each statio
 on one page without the 3D city; browsers without
 WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
 
-On phones the card sits at the bottom; on a phone held sideways it sits down the right. The page only
+On phones the card sits at the bottom, and the station map shrinks to its coloured dots; on a phone held sideways it sits down the right. The page only
 draws while something moves (the cars and boats always move, unless the device asks for reduced
 motion), and a device that can't keep up gets a lighter picture (lower resolution,
 smaller shadows, no night glow pass; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.

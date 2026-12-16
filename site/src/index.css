@@ -130,15 +130,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .brand { flex: none; font-size: 19px; }
   .brand small { display: none; }
   .top nav .pill { padding: 7px 11px; font-size: 13px; }
-  .panel { top: auto; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); width: auto; bottom: calc(132px + env(safe-area-inset-bottom)); max-height: 46vh; padding: 14px 16px; }
+  .panel { top: auto; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); width: auto; bottom: calc(162px + env(safe-area-inset-bottom)); max-height: 46vh; padding: 14px 16px; }
   .pill-text, .tip-more { display: none; }
   .tip { font-size: 13px; padding-left: 12px; }
-  body:has(.tip) .panel { bottom: calc(178px + env(safe-area-inset-bottom)); }
+  body:has(.tip) .panel { bottom: calc(208px + env(safe-area-inset-bottom)); }
   .panel:not(.open) .rest { display: none; }
   .more { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; font-weight: 600; }
   .panel .role { margin-bottom: 6px; }
   .panel h1 { font-size: 26px; }
-  .map { display: none; }
+  /* the line map shrinks to its dots: the station's name is on the board below */
+  .map { padding: 2px 8px; margin-bottom: 2px; }
+  .map button { min-width: 36px; min-height: 36px; padding: 4px 2px; }
+  .map li + li::before { left: -11px; width: 22px; }
+  .map button span { display: none; }
+  .map li.loop { padding: 0 2px 0 8px; font-size: 16px; }
   .hint { display: none; }
   .slots { grid-template-columns: 1fr; gap: 4px; }
   .slot { min-height: 0; padding: 4px 10px; }
@@ -243,6 +248,10 @@ body.plain-body #root { height: auto; }
 
 /* the narrowest phones (360 px and under): tighter top bar and board, so nothing wraps or clips */
 @media (max-width: 380px) {
+  .map { padding: 2px 4px; }
+  .map button { min-width: 31px; }
+  .map li + li::before { left: -9px; width: 18px; }
+  .map li.loop { padding: 0 2px 0 6px; }
   .top { gap: 6px; padding-left: calc(10px + env(safe-area-inset-left)); padding-right: calc(10px + env(safe-area-inset-right)); }
   .brand { font-size: 17px; padding: 3px 11px 3px 4px; gap: 6px; }
   .brand .logo { width: 28px; height: 28px; font-size: 12.5px; }

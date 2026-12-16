@@ -193,7 +193,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         <ol className="map">
           {stops.map((s, i) => (
             <li key={s.id} className={`${i === here ? 'here' : ''} c-${s.color}`}>
-              <button onClick={() => go(i)} aria-current={i === here ? 'location' : undefined} title={`${s.no} · ${s.label}`}>
+              <button onClick={() => go(i)} aria-current={i === here ? 'location' : undefined} title={`${s.no} · ${s.label}`} aria-label={`${s.no} · ${s.label}`}>
                 <i />
                 <span>{s.label}</span>
               </button>
