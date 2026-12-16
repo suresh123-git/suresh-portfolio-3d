@@ -11,15 +11,6 @@ import { chime, setSound, soundOn, startRumble, stopRumble } from './sound.js'
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function hasWebGL() {
-  try {
-    const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
-
 const COUNT = stops.length
 const wrap = (i) => ((i % COUNT) + COUNT) % COUNT
 const savedTheme = () => {
@@ -45,32 +36,32 @@ export default function App() {
   const [picked, setPicked] = useState(null) // index of the open item at the current station
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
+  const [warm, setWarm] = useState(false) // the first models are in; the GPU gets ready, then the page shows
+  const onWarm = useCallback(() => setReady(true), [])
   const [loaded, setLoaded] = useState(0) // 0..1, the models the first view needs
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [low, setLow] = useState(false)
   const [sound, setSoundState] = useState(soundOn)
   const [tip, setTip] = useState(() => !seenTip())
+  const [focusItem, setFocusItem] = useState(null) // the card item under the pointer or keyboard focus
   const [cardOpen, setCardOpen] = useState(true)
   const [overview, setOverview] = useState(false)
   const [night, setNight] = useState(savedTheme)
-  const [webgl] = useState(hasWebGL)
 
   // The first view needs the train and the station the visit starts at (about 1 MB); the rest of
   // the city follows in the background once the page is up.
   useEffect(() => {
-    if (!webgl) return
     const names = ['train', ...modelsFor(stops[start].id)]
     let live = true
     const off = onProgress(() => live && setLoaded(progressOf(names)))
     setFailed(false)
     Promise.all(names.map(getModel)).then(
-      // give the scene two frames to take the models in before the curtain lifts
-      () => requestAnimationFrame(() => requestAnimationFrame(() => live && setReady(true))),
+      () => live && setWarm(true),
       () => live && setFailed(true),
     )
     return () => { live = false; off() }
-  }, [webgl, start, attempt])
+  }, [start, attempt])
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   const toggleSound = useCallback(() => setSoundState((v) => { setSound(!v); return !v }), [])
@@ -90,6 +81,7 @@ export default function App() {
   const moveBy = useCallback((d, keepPlaying) => {
     setOverview(false)
     setPicked(null)
+    setFocusItem(null)
     if (!keepPlaying) setPlaying(false)
     if (d === 0) return
     hideTip()
@@ -177,16 +169,6 @@ export default function App() {
     return () => removeEventListener('keydown', onKey)
   }, [step, restart])
 
-  if (!webgl) {
-    return (
-      <main className="nogl">
-        <h1>Lingala Suresh</h1>
-        <p>This 3D portfolio needs WebGL, which this browser has turned off.</p>
-        <p><a href={profile.portfolio}>Open the classic portfolio</a></p>
-      </main>
-    )
-  }
-
   return (
     <>
       <Canvas
@@ -197,7 +179,7 @@ export default function App() {
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       >
         <Suspense fallback={null}>
-          <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} reduce={reduceMotion}
+          <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
             cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} />
         </Suspense>
       </Canvas>
@@ -219,6 +201,7 @@ export default function App() {
         toggleSound={toggleSound}
         tip={tip && ready && at !== null && !overview}
         hideTip={hideTip}
+        onFocusItem={setFocusItem}
         cardOpen={cardOpen}
         setCardOpen={setCardOpen}
         overview={overview}

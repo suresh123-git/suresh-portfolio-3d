@@ -54,6 +54,9 @@ npx @gltf-transform/cli optimize renders/block01.glb site/public/models/block01.
   --compress meshopt --join false --flatten false --instance false --palette false --texture-compress webp --texture-size 512
 ```
 
+Textures stay WebP: KTX2 (GPU-compressed) textures were tried and made the street kit 1.8 to 4 times
+larger to download, with softer surface detail, for less GPU memory.
+
 Keep `--palette false`: the page shares materials between models by name and finds lamps, lit windows
 and headlights by material name for the night scene, and palette merging renames them.
 
@@ -75,6 +78,14 @@ the station card, which folds away with ›. "Start over" (or the Home key, or t
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
 quiet rumble while the train moves and a chime on arrival (off by default; the choice is remembered).
+
+Two items carry a case study (problem, design, a flow diagram, results): Akrivia's Kafka and Coforge's
+Sitemap to PDF. Add one to any item with a `story` in `site/src/data.js`; the "open to roles" box at the
+Entrance and Checkout comes from `profile.hiring` there. Hovering or tabbing to an item in the card
+outlines its banner, stall or bench in 3D. The train's doors open at each station.
+
+`?plain` is the whole portfolio on one page without the 3D city ("Skip the ride"); browsers without
+WebGL get it too. It doesn't download three.js, and the night glow pass downloads only at night.
 
 On phones the card sits at the bottom; on a phone held sideways it sits down the right. The page only
 draws while something moves, and a device that can't keep up gets a lighter picture (lower resolution,

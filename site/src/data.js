@@ -10,6 +10,11 @@ export const profile = {
   resumeFile: 'Suresh_Lingala_Backend.pdf',
   // The classic, scrollable portfolio.
   portfolio: 'https://sureshlingala.onrender.com',
+  // shown at the Entrance and the Checkout, and on the plain page
+  hiring: {
+    headline: 'Open to senior backend and agentic AI roles',
+    details: ['Senior Software Engineer · Backend', 'Agentic AI engineer', 'Based in Hyderabad, India'],
+  },
 }
 
 export const colors = {
@@ -72,7 +77,36 @@ export const stops = [
       'An HR and workforce platform for large organisations. I started on features and moved into the plumbing: services, events, caching and the cloud bill.',
     items: [
       { tag: 'Microservices', price: '−40% deploys', text: 'Migrated an Express.js monolith to NestJS microservices. Deployment time dropped by 40%.' },
-      { tag: 'Kafka', price: '100K+/day', text: 'Rebuilt scheduling on Apache Kafka so 100K+ daily transactions sync through events, automating 95% of workflows.' },
+      {
+        tag: 'Kafka',
+        price: '100K+/day',
+        text: 'Rebuilt scheduling on Apache Kafka so 100K+ daily transactions sync through events, automating 95% of workflows.',
+        story: {
+          title: 'From a monolith to events',
+          kicker: 'Case study · Akrivia Automation',
+          problem: [
+            'An HR and workforce platform for large organisations ran on an Express.js monolith, and every release meant deploying all of it.',
+            'Thousands of records a second arrived from microservices and biometric devices, and every one had to be kept and replayable.',
+          ],
+          design: [
+            'Split the monolith into NestJS microservices, so each part of the platform deploys on its own.',
+            'Rebuilt scheduling on Apache Kafka: services publish events and others consume them, instead of calling each other directly.',
+            "Chose Kafka over SQS and RabbitMQ, which drop a message once it's consumed, and over Redis, which keeps data in memory. Kafka's partitioned, durable log gives throughput, ordering per key, and a history that a new service can replay.",
+            'Added indexes and Redis caching on the hottest REST endpoints.',
+          ],
+          flow: [
+            ['Biometric devices', 'Microservices'],
+            ['Kafka topics|partitioned, durable log'],
+            ['Scheduling service', 'Other consumers', 'New services replay'],
+          ],
+          result: [
+            ['−40%', 'deployment time after the move to microservices'],
+            ['100K+', 'transactions a day synced through events'],
+            ['95%', 'of scheduling workflows automated'],
+            ['<200 ms', 'API responses with indexes and Redis caching'],
+          ],
+        },
+      },
       {
         tag: 'Why Kafka?',
         price: 'Replayable',
@@ -97,7 +131,36 @@ export const stops = [
     role: 'Senior Software Engineer · for Eli Lilly',
     summary: 'A global IT services company. I build for Eli Lilly, lead agentic AI work and mentor the engineers around me.',
     items: [
-      { tag: 'Sitemap to PDF', price: '−70% manual', text: 'Own the design and core build of a Node.js tool that crawls website sitemaps and renders industry-standard PDFs. Manual capture time down about 70% (our estimate).' },
+      {
+        tag: 'Sitemap to PDF',
+        price: '−70% manual',
+        text: 'Own the design and core build of a Node.js tool that crawls website sitemaps and renders industry-standard PDFs. Manual capture time down about 70% (our estimate).',
+        story: {
+          title: 'Websites to PDFs, thousands a day',
+          kicker: 'Case study · Coforge, for Eli Lilly',
+          problem: [
+            'Website pages had to be captured as industry-standard PDFs, and capturing them was largely manual work.',
+            'Crawl load comes in bursts, and the team did not want to run a database server for it.',
+          ],
+          design: [
+            'I own the design and core build: a Node.js tool that reads a website\'s sitemap, crawls every page and renders each one to PDF.',
+            'It runs as tasks on AWS ECS/Fargate, and the finished PDFs are stored in S3.',
+            'Crawl and render state lives in DynamoDB: serverless, scales on demand, and its fast key lookups suit how the state is tracked.',
+            'Fargate tasks reach DynamoDB and S3 through IAM roles, with no database credentials to manage.',
+          ],
+          flow: [
+            ['Website sitemap'],
+            ['Crawler|Node.js on Fargate'],
+            ['PDF renderer'],
+            ['S3|the PDFs', 'DynamoDB|crawl state'],
+          ],
+          result: [
+            ['~70%', 'less manual capture time (our estimate)'],
+            ['1000s', 'of PDFs generated a day'],
+            ['0', 'database servers or credentials to run'],
+          ],
+        },
+      },
       { tag: 'At scale', price: '1000s/day', text: 'Runs on AWS ECS/Fargate, DynamoDB and S3, generating thousands of PDFs a day.' },
       {
         tag: 'Why DynamoDB?',

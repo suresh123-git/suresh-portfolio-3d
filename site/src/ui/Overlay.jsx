@@ -1,5 +1,24 @@
 import { useState } from 'react'
 import { build, profile } from '../data.js'
+import Story from './Story.jsx'
+
+/* global __BUILD_DATE__ */
+const updated = typeof __BUILD_DATE__ === 'undefined' ? null : new Date(__BUILD_DATE__)
+
+// "Open to roles": at the Entrance and the Checkout
+function Hiring() {
+  const h = profile.hiring
+  return (
+    <section className="hiring" aria-label="Open to roles">
+      <p className="hiring-head"><i aria-hidden="true" /> {h.headline}</p>
+      <ul>{h.details.map((d) => <li key={d}>{d}</li>)}</ul>
+      <p className="hiring-links">
+        <a className="btn" href={`mailto:${profile.email}`}>Email me</a>
+        <a className="btn ghosted" href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
+      </p>
+    </section>
+  )
+}
 
 function Copy({ text }) {
   const [done, setDone] = useState(false)
@@ -26,7 +45,8 @@ function Contact({ restart }) {
   )
 }
 
-function Items({ stop, picked, setPicked }) {
+function Items({ stop, picked, setPicked, onFocusItem }) {
+  const [story, setStory] = useState(null)
   if (!stop.items.length) return null
   return (
     <ul className="items">
@@ -34,7 +54,8 @@ function Items({ stop, picked, setPicked }) {
         const open = picked === i
         return (
           <li key={i} className={open ? 'open' : ''}>
-            <button aria-expanded={open} onClick={() => setPicked(open ? null : i)}>
+            <button aria-expanded={open} onClick={() => setPicked(open ? null : i)}
+              onFocus={() => onFocusItem(i)} onBlur={() => onFocusItem(null)} onMouseEnter={() => onFocusItem(i)} onMouseLeave={() => onFocusItem(null)}>
               <span>{it.tag}</span>
               <b>{it.price}</b>
             </button>
@@ -42,20 +63,22 @@ function Items({ stop, picked, setPicked }) {
               <div className="detail">
                 {it.role && <p className="small">{it.role}</p>}
                 <p>{it.text}</p>
+                {it.story && <button className="btn story-open" onClick={() => setStory(it.story)}>Read the case study →</button>}
               </div>
             )}
           </li>
         )
       })}
+      {story && <Story story={story} color={stop.color} onClose={() => setStory(null)} />}
     </ul>
   )
 }
 
-function Panel({ stop, picked, setPicked, onHide, restart }) {
+function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem }) {
   // on phones the panel opens as a short card; "Details" unfolds the rest (always open on wider screens)
   const [open, setOpen] = useState(picked !== null)
   return (
-    <article className={`panel c-${stop.color} ${open || picked !== null ? 'open' : ''}`} aria-live="polite">
+    <article id="card" tabIndex={-1} className={`panel c-${stop.color} ${open || picked !== null ? 'open' : ''}`} aria-live="polite">
       <button className="hide" onClick={onHide} aria-label="Hide the station card" title="Hide card">›</button>
       <p className="kicker">{stop.kicker}</p>
       <h1>{stop.title}</h1>
@@ -73,7 +96,8 @@ function Panel({ stop, picked, setPicked, onHide, restart }) {
           ))}
         </div>
       )}
-      <Items stop={stop} picked={picked} setPicked={setPicked} />
+      {(stop.id === 'entrance' || stop.checkout) && <Hiring />}
+      <Items stop={stop} picked={picked} setPicked={setPicked} onFocusItem={onFocusItem} />
       {stop.link && (
         <p><a className="btn" href={stop.link.href} target="_blank" rel="noreferrer">{stop.link.label}</a></p>
       )}
@@ -84,6 +108,7 @@ function Panel({ stop, picked, setPicked, onHide, restart }) {
         </div>
       )}
       {stop.checkout && <Contact restart={restart} />}
+      {stop.id === 'entrance' && <p className="small">Prefer to read? <a href="?plain">Skip the ride</a> and see everything on one page.</p>}
       {stop.id === 'entrance' && (
         <div className="build">
           <h2>{build.title}</h2>
@@ -91,6 +116,9 @@ function Panel({ stop, picked, setPicked, onHide, restart }) {
             {build.lines.map(([k, v]) => (
               <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
             ))}
+            {updated && (
+              <div><dt>Last updated</dt><dd>{updated.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
+            )}
           </dl>
         </div>
       )}
@@ -99,12 +127,13 @@ function Panel({ stop, picked, setPicked, onHide, restart }) {
   )
 }
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, night, toggleNight, restart }) {
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, night, toggleNight, restart, onFocusItem }) {
   const stop = stops[here]
   const next = stops[(here + 1) % stops.length]
   const moving = at === null
   return (
     <>
+      <button className="skip" onClick={() => { setCardOpen(true); requestAnimationFrame(() => document.getElementById('card')?.focus()) }}>Skip to the station details</button>
       <header className="top">
         <a className="brand" href="#entrance" onClick={(e) => { e.preventDefault(); restart() }}>
           <span className="logo">M</span> Suresh <small>Metro</small>
@@ -124,11 +153,12 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
           </button>
           <a href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
           <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+          <a href="?plain">Skip the ride</a>
           <a href={profile.portfolio} target="_blank" rel="noreferrer">Classic site</a>
         </nav>
       </header>
 
-      {!moving && !overview && cardOpen && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} restart={restart} />}
+      {!moving && !overview && cardOpen && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} restart={restart} onFocusItem={onFocusItem} />}
       {!moving && !overview && !cardOpen && (
         <button className={`tab c-${stop.color}`} onClick={() => setCardOpen(true)}>
           <span>‹</span> {stop.no} · {stop.label}

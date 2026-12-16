@@ -154,6 +154,54 @@ function LampPools({ lamps, night }) {
   ))
 }
 
+// Where item i of a station stands in 3D, as the front face of a box: centre and size.
+function itemSpot(stop, i) {
+  if (withBanners.includes(stop.id)) {
+    const x = BANNER_SLOTS[i]
+    return x === undefined ? null : { c: [x, DECK_Y - 1.75, TRACK_Z + 3.3], w: 5.9, h: 3, arrow: false }
+  }
+  if (stop.id === 'stack') return { c: [-27 + i * 7.6, 2.9, FRONT_Z + 2], w: 6.6, h: 5.2, arrow: true }
+  if (stop.id === 'reviews' && i < 4) return { c: [-21 + i * 13, 2.3, FRONT_Z + 1.5], w: 5.6, h: 4.4, arrow: true }
+  return null
+}
+
+// A pulsing outline round the 3D object of the item in focus in the station card, so a keyboard or
+// mouse user reading the card sees which banner, stall or bench it belongs to.
+function Highlight({ stop, index }) {
+  const spot = itemSpot(stop, index)
+  const ref = useRef()
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffcf4d', toneMapped: false }), [])
+  const sun = useMemo(() => new THREE.Color('#ffcf4d'), [])
+  const white = useMemo(() => new THREE.Color('#ffffff'), [])
+  useFrame((state) => {
+    if (!spot) return
+    const t = state.clock.elapsedTime
+    // pulses between turmeric and white, so it shows on any colour of stall or banner
+    mat.color.copy(sun).lerp(white, 0.5 + 0.5 * Math.sin(t * 5))
+    if (ref.current) ref.current.position.y = spot.c[1] + spot.h / 2 + 1.6 + Math.sin(t * 4) * 0.3
+    state.invalidate()
+  })
+  if (!spot) return null
+  const { c, w, h } = spot
+  const t = 0.32
+  return (
+    <group>
+      <group position={c}>
+        {[[0, h / 2, w + t, t], [0, -h / 2, w + t, t], [-w / 2, 0, t, h], [w / 2, 0, t, h]].map(([x, y, bw, bh], k) => (
+          <mesh key={k} position={[x, y, 0]} material={mat}>
+            <boxGeometry args={[bw, bh, t]} />
+          </mesh>
+        ))}
+      </group>
+      {spot.arrow && (
+        <mesh ref={ref} position={[c[0], c[1] + h / 2 + 1.6, c[2]]} rotation={[Math.PI, 0, 0]} material={mat}>
+          <coneGeometry args={[0.9, 1.9, 4]} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+
 const overlays = { entrance: Entrance, ailab: AiLab, moonlight: Moonlight, stack: Bazaar, reviews: Park, checkout: Terminus }
 const withBanners = ['entrance', 'akrivia', 'coforge', 'ailab', 'moonlight']
 
@@ -179,7 +227,7 @@ function useModel(name, load, clone = false) {
   return root
 }
 
-export function District({ stop, onPick, load, night }) {
+export function District({ stop, onPick, load, night, active }) {
   const color = palette[stop.color] || palette.sun
   const akrivia = stop.id === 'akrivia'
   const kit = useModel(akrivia ? null : 'kit', load, true)
@@ -203,6 +251,7 @@ export function District({ stop, onPick, load, night }) {
       )}
       {O && <O stop={stop} onPick={onPick} />}
       {withBanners.includes(stop.id) && <Banners stop={stop} onPick={onPick} />}
+      {active != null && <Highlight stop={stop} index={active} />}
     </group>
   )
 }

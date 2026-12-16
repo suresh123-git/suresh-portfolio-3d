@@ -3,10 +3,20 @@ import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import path from 'node:path'
+import { execSync } from 'node:child_process'
 import { seoPlugin } from './seo.config.js'
 
 // Model sizes (for the loading progress bar) and one content hash for all models (put in their URLs,
 // so browsers can cache them for good and still never see a stale one after a new build).
+// the date of the last commit, shown as "Last updated" (today's date where git is not available)
+function buildDate() {
+  try {
+    return execSync('git log -1 --format=%cI', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || new Date().toISOString()
+  } catch {
+    return new Date().toISOString()
+  }
+}
+
 function modelInfo() {
   const dir = path.resolve(import.meta.dirname, 'public/models')
   const sizes = {}
@@ -25,6 +35,7 @@ export default defineConfig(() => {
     base: './',
     plugins: [react(), seoPlugin()],
     define: {
+      __BUILD_DATE__: JSON.stringify(buildDate()),
       __MODEL_SIZES__: JSON.stringify(sizes),
       __MODEL_VERSION__: JSON.stringify(version),
     },

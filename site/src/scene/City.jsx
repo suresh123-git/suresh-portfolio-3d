@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
-import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { District } from './Districts.jsx'
 import { Corners, Park } from './Corners.jsx'
 import { allMaterials, getModel, materialCount } from './model.js'
+import { prepareDoors } from './doors.js'
 import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
+
+const NightFx = lazy(() => import('./NightFx.jsx'))
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const CAR_OFFSETS = [-9.6, 0, 9.6] // car centres relative to the train's middle, back to front
@@ -30,6 +31,9 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
   const settled = useRef(false)
   const pad = useRef(0)
   const awake = useRef(false)
+  // doors open a moment after the train stops, and close as it sets off
+  const doors = useMemo(() => (train ? prepareDoors(train) : null), [train])
+  const door = useRef({ v: 0, still: 0 })
   const look = useMemo(() => new THREE.Vector3(), [])
   const want = useMemo(() => new THREE.Vector3(), [])
   const sun = useRef()
@@ -169,7 +173,18 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       head.current.intensity = 900 * f
       head.current.visible = f > 0.02
     }
-    awake.current = !!(tween.current || !settled.current || pad.current !== padWant)
+    let doorMoving = false
+    if (doors) {
+      const dr = door.current
+      dr.still = tween.current || overview ? 0 : dr.still + dt
+      const goal = !reduce && dr.still > 0.7 ? 1 : 0
+      const v = goal > dr.v ? Math.min(goal, dr.v + dt * 1.6) : Math.max(goal, dr.v - dt * 3)
+      doorMoving = v !== dr.v || (dr.v < 1 && dr.still > 0 && dr.still <= 0.7 && !reduce) // moving, or about to open
+      dr.v = v
+      doors.uniform.value = v * v * (3 - 2 * v)
+      doors.inside.emissiveIntensity = 0.1 + 1.4 * f
+    }
+    awake.current = !!(tween.current || !settled.current || pad.current !== padWant || doorMoving)
     if (awake.current) state.invalidate()
     fogColor.copy(DAY.bg).lerp(NIGHT.bg, f)
     if (scene.background?.isColor) scene.background.copy(fogColor)
@@ -250,6 +265,32 @@ function Pace({ onSlow }) {
   return null
 }
 
+// Before the curtain lifts: once the first models are in the scene, have the GPU prepare every
+// shader they need (in the background where the browser can), so the first frames don't stall.
+function Warmup({ go, onDone }) {
+  const { gl, scene, camera, invalidate } = useThree()
+  const done = useRef(false)
+  useEffect(() => {
+    if (!go || done.current) return
+    let live = true
+    // two frames for the loaded models to be placed in the scene
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!live) return
+      const compile = gl.compileAsync ? gl.compileAsync(scene, camera) : Promise.resolve(gl.compile(scene, camera))
+      // never hold the page back for long: past 2.5 s the city shows and finishes preparing as it goes
+      const cap = new Promise((r) => setTimeout(r, 2500))
+      Promise.race([compile.catch(() => {}), cap]).then(() => {
+        if (!live) return
+        done.current = true
+        invalidate()
+        requestAnimationFrame(() => live && onDone())
+      })
+    }))
+    return () => { live = false }
+  }, [go, gl, scene, camera, invalidate, onDone])
+  return null
+}
+
 // In the whole-city view each block is one big target: tap it to ride there.
 function PickBlock({ onSelect }) {
   return (
@@ -263,7 +304,7 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, reduce, cardOpen, overview, isNight, low, onSlow }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, isNight, low, onSlow, active }) {
   const [train, setTrain] = useState(null)
   const night = useRef(isNight ? 1 : 0)
   useEffect(() => {
@@ -297,6 +338,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       <fog attach="fog" args={['#f1e2c8', 500, 1500]} />
       <Environment />
       <NightCycle isNight={isNight} night={night} reduce={reduce} />
+      <Warmup go={warm && !!train} onDone={onWarm} />
       {!low && <Pace onSlow={onSlow} />}
       {dark && <Stars radius={420} depth={120} count={low ? 1200 : 2500} factor={7} saturation={0} fade speed={0.4} />}
       <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} night={night} low={low} />
@@ -304,7 +346,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
-            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} />
+            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} active={i === here && !overview ? active : null} />
             {overview && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )
@@ -312,12 +354,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       <Corners />
       <Park />
       {train && <primitive object={train} />}
-      {dark && !low && (
-        <EffectComposer multisampling={4}>
-          <Bloom mipmapBlur luminanceThreshold={0.85} luminanceSmoothing={0.2} intensity={1.1} radius={0.7} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        </EffectComposer>
-      )}
+      {dark && !low && <Suspense fallback={null}><NightFx /></Suspense>}
     </>
   )
 }
