@@ -63,7 +63,8 @@ keys) ride one station, Auto ride goes round and round, and the station map jump
 way round the loop. At a station, drag to look around. "Whole city" shows the loop from above, and the
 ☾ Night button switches to a night ride with lit windows, street lamps and the train's headlight
 (it follows the device's dark mode until chosen). Tap a banner, stall, bench or counter in 3D, or use
-the station card, which folds away with ›. Each station has its own link, such as `#stack`.
+the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
+Entrance from anywhere. Each station has its own link, such as `#stack`.
 
 ## Credits
 

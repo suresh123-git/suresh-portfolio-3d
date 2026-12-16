@@ -13,9 +13,10 @@ function Copy({ text }) {
   )
 }
 
-function Contact() {
+function Contact({ restart }) {
   return (
     <div className="contact">
+      <button className="btn again" onClick={restart}>↺ Ride again from the start</button>
       <a className="btn" href={`mailto:${profile.email}`}>Email</a>
       <a className="btn" href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
       <a className="btn" href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
@@ -50,7 +51,7 @@ function Items({ stop, picked, setPicked }) {
   )
 }
 
-function Panel({ stop, picked, setPicked, onHide }) {
+function Panel({ stop, picked, setPicked, onHide, restart }) {
   // on phones the panel opens as a short card; "Details" unfolds the rest (always open on wider screens)
   const [open, setOpen] = useState(picked !== null)
   return (
@@ -82,7 +83,7 @@ function Panel({ stop, picked, setPicked, onHide }) {
           <Copy text={stop.install} />
         </div>
       )}
-      {stop.checkout && <Contact />}
+      {stop.checkout && <Contact restart={restart} />}
       {stop.id === 'entrance' && (
         <div className="build">
           <h2>{build.title}</h2>
@@ -98,17 +99,20 @@ function Panel({ stop, picked, setPicked, onHide }) {
   )
 }
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, cardOpen, setCardOpen, overview, setOverview, night, toggleNight }) {
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, cardOpen, setCardOpen, overview, setOverview, night, toggleNight, restart }) {
   const stop = stops[here]
   const next = stops[(here + 1) % stops.length]
   const moving = at === null
   return (
     <>
       <header className="top">
-        <a className="brand" href="#entrance" onClick={(e) => { e.preventDefault(); go(0) }}>
+        <a className="brand" href="#entrance" onClick={(e) => { e.preventDefault(); restart() }}>
           <span className="logo">M</span> Suresh <small>Metro</small>
         </a>
         <nav>
+          {(here !== 0 || overview) && (
+            <button className="pill" onClick={restart} title="Ride back to the Entrance">↺ Start over</button>
+          )}
           <button className={`pill ${overview ? 'on' : ''}`} aria-pressed={overview} onClick={() => setOverview(!overview)}>
             {overview ? 'Back to station' : 'Whole city'}
           </button>
@@ -121,7 +125,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         </nav>
       </header>
 
-      {!moving && !overview && cardOpen && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} />}
+      {!moving && !overview && cardOpen && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} restart={restart} />}
       {!moving && !overview && !cardOpen && (
         <button className={`tab c-${stop.color}`} onClick={() => setCardOpen(true)}>
           <span>‹</span> {stop.no} · {stop.label}

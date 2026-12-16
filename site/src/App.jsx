@@ -66,6 +66,11 @@ export default function App() {
     moveBy(d, keepPlaying)
   }, [target, moveBy])
   const step = useCallback((d) => moveBy(d, false), [moveBy])
+  // Start over: back to the Entrance (the short way round), with the card open and auto ride off
+  const restart = useCallback(() => {
+    setCardOpen(true)
+    go(0)
+  }, [go])
 
   const onReady = useCallback(() => setReady(true), [])
 
@@ -100,10 +105,11 @@ export default function App() {
       if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
       if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
       if (e.key === 'Escape') { setPicked(null); setOverview(false) }
+      if (e.key === 'Home') { e.preventDefault(); restart() }
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [step])
+  }, [step, restart])
 
   if (!webgl) {
     return (
@@ -145,6 +151,7 @@ export default function App() {
         setOverview={setOverview}
         night={night}
         toggleNight={toggleNight}
+        restart={restart}
       />
     </>
   )

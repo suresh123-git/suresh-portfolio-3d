@@ -33,6 +33,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top nav a, .pill { border: 0; cursor: pointer; color: inherit; font-family: inherit; }
 .top nav a, .pill { background: var(--cream); padding: 8px 14px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px; box-shadow: 0 4px 16px rgba(43, 29, 22, 0.12); }
 .pill.on { background: var(--teal); color: #fff; }
+.contact .btn.again { width: 100%; justify-content: center; background: var(--tomato); color: #fff; border: 0; font: 600 16px Outfit, sans-serif; cursor: pointer; }
 
 .panel { position: fixed; top: 72px; right: 16px; bottom: 170px; width: min(420px, calc(100vw - 32px)); overflow-y: auto; background: var(--cream); border-radius: 22px; padding: 22px 22px 18px; box-shadow: 0 10px 40px rgba(43, 29, 22, 0.18); border-top: 10px solid var(--c); animation: rise 0.35s ease-out; }
 .hide { position: sticky; top: 0; float: right; margin: -10px -8px 0 8px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
@@ -114,6 +115,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 700px) {
   .hide { display: none; }
   .top nav a:not(:first-child) { display: none; }
+  .top { align-items: flex-start; }
+  .brand { flex: none; font-size: 19px; }
+  .brand small { display: none; }
+  .top nav .pill { padding: 7px 11px; font-size: 13px; }
   .panel { top: auto; left: 12px; right: 12px; width: auto; bottom: 132px; max-height: 46vh; padding: 14px 16px; }
   .panel:not(.open) .rest { display: none; }
   .more { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; font-weight: 600; }
