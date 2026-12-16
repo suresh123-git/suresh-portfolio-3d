@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Rebuilds every web model from the Blender scripts and compresses it into site/public/models.
+#   PY=path/to/python-with-bpy tools/export_models.sh [names...]   (default: all)
+# Names: train block01 kit entrance coforge ailab moonlight stack reviews checkout
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=${PY:-python3}
+OUT=${OUT:-renders/glb}
+mkdir -p "$OUT"
+names=("$@")
+[ ${#names[@]} -eq 0 ] && names=(train block01 kit entrance coforge ailab moonlight stack reviews checkout)
+for n in "${names[@]}"; do
+  case $n in
+    train)   "$PY" blender/build_block.py -- --part train --glb "$OUT/train.glb" ;;
+    block01) "$PY" blender/build_block.py -- --part block --glb "$OUT/block01.glb" ;;
+    *)       "$PY" blender/build_district.py -- --district "$n" --glb "$OUT/$n.glb" ;;
+  esac
+  # --palette false keeps material names: the page shares materials by name and lights them at night
+  npx -y @gltf-transform/cli@4 optimize "$OUT/$n.glb" "site/public/models/$n.glb" \
+    --compress meshopt --join false --flatten false --instance false --palette false \
+    --texture-compress webp --texture-size "${TEX_SIZE:-512}" > /dev/null
+  echo "$n: $(du -k "site/public/models/$n.glb" | cut -f1) KB"
+done

@@ -57,7 +57,7 @@ def kit_groups(signs=None):
     return {
         'Base': build_base(yard=False) + build_road(),
         'Viaduct': build_viaduct(),
-        'Station': build_station(signs=signs),
+        'Station': build_station(signs=signs, canopy=False),
         'Street': street_furniture(),
     }
 
@@ -447,6 +447,17 @@ def checkout():
     return o
 
 
+# Each station's own roof: (style, roof material, fascia material, entrance tower roof)
+CANOPIES = {
+    'entrance': ('vault', 'sun', 'sunDeep', 'sun'),
+    'coforge': ('tilt', 'roofGrey', 'ink', 'roofGrey'),
+    'ailab': ('gable', 'tomato', 'white', 'tomato'),
+    'moonlight': ('vault', 'plum', 'ink', 'plum'),
+    'stack': ('tilt', 'roofTeal', 'teal', 'roofTeal'),
+    'reviews': ('gable', 'wood', 'woodDark', 'roofTeal'),
+    'checkout': ('vault', 'tomato', 'cream', 'tomato'),
+}
+
 DISTRICTS = {
     'entrance': ('00', 'ENTRANCE', 'sun', entrance),
     'coforge': ('02', 'COFORGE', 'sun', coforge),
@@ -471,7 +482,7 @@ def main():
         groups = kit_groups()
         return finish(groups, a, SHOTS)
     no, label, colour, fn = DISTRICTS[name]
-    groups = {'Signs': station_signs(no, label, colour), 'Landmark': fn()}
+    groups = {'Signs': station_signs(no, label, colour) + station_canopy(*CANOPIES[name]), 'Landmark': fn()}
     if a.render:  # a render shows the district on its kit
         groups.update(kit_groups())
     finish(groups, a, SHOTS)

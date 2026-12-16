@@ -7,6 +7,28 @@ import * as THREE from 'three'
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const cache = new Map()
 const MODEL_EXT = import.meta.env.VITE_MODEL_EXT || '.glb'
+// Sizes and a content hash of the models, worked out at build time (vite.config.js): the hash goes in
+// the URL so a new build is never served a stale cached model, and the sizes drive the progress bar.
+/* global __MODEL_SIZES__, __MODEL_VERSION__ */
+const SIZES = typeof __MODEL_SIZES__ === 'undefined' ? {} : __MODEL_SIZES__
+const VERSION = typeof __MODEL_VERSION__ === 'undefined' ? 'dev' : __MODEL_VERSION__
+
+// ---- download progress, by model name
+const got = new Map()
+const listeners = new Set()
+export const onProgress = (fn) => { listeners.add(fn); return () => listeners.delete(fn) }
+const expected = (name) => (SIZES[name] || 1) * (MODEL_EXT === '.txt' ? 4 / 3 : 1)
+// fraction (0..1) of the given models downloaded so far
+export function progressOf(names) {
+  let have = 0
+  let want = 0
+  for (const n of names) {
+    const e = expected(n)
+    want += e
+    have += Math.min(e, got.get(n) || 0)
+  }
+  return want ? have / want : 0
+}
 
 async function fetchBytes(url, onProgress) {
   const res = await fetch(url)
@@ -35,6 +57,7 @@ async function fetchBytes(url, onProgress) {
 const materials = new Map()
 export const material = (name) => materials.get(name)
 export const allMaterials = () => materials.values()
+export const materialCount = () => materials.size
 
 function shareMaterials(scene) {
   scene.traverse((o) => {
@@ -56,8 +79,9 @@ function shareMaterials(scene) {
 // the train (taken out of the Akrivia block: it runs the whole loop) and the street lamp bulbs.
 export function getModel(name) {
   if (!cache.has(name)) {
-    const url = `./models/${name}${MODEL_EXT === '.txt' ? '.glb.b64.txt' : '.glb'}`
-    cache.set(name, fetchBytes(url).then((buf) => loader.parseAsync(buf, './')).then((gltf) => {
+    const url = `./models/${name}${MODEL_EXT === '.txt' ? '.glb.b64.txt' : '.glb'}?v=${VERSION}`
+    const report = (n) => { got.set(name, n); listeners.forEach((fn) => fn()) }
+    cache.set(name, fetchBytes(url, report).then((buf) => loader.parseAsync(buf, './')).then((gltf) => {
       const scene = gltf.scene
       const train = scene.getObjectByName('Train')
       if (train) {
@@ -83,7 +107,14 @@ export function getModel(name) {
       scene.userData.lamps = lamps
       scene.userData.train = train
       return scene
+    }).catch((err) => {
+      cache.delete(name) // so a later attempt starts afresh
+      got.delete(name)
+      throw err
     }))
   }
   return cache.get(name)
 }
+
+// The models a station needs before it can be shown: Akrivia is one model, the others sit on the kit.
+export const modelsFor = (id) => (id === 'akrivia' ? ['block01'] : ['kit', id])

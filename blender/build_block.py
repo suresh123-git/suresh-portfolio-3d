@@ -467,7 +467,41 @@ def station_signs(no, name, colour='teal'):
     return objs
 
 
-def build_station(signs=('01', 'AKRIVIA', 'teal')):
+def station_canopy(style='tilt', roof='sun', fascia='sunDeep', tower='roofTeal'):
+    """The platform roof and the entrance tower's roof: the parts that give each station its own look.
+    style 'tilt' is a sloping slab, 'vault' a barrel vault, 'gable' a pitched roof."""
+    objs = []
+    px, py = STATION_X, TRACK_Y + 4.6
+    plat_z = DECK_Z + 0.95
+    if style == 'tilt':
+        objs.append(box((25, 5.2, 0.3), (px, py - 0.4, plat_z + 3.75), M[roof], bevel=0.12, segs=4, rot=(math.radians(-8), 0, 0), name='canopy_roof'))
+        objs.append(box((25.2, 0.2, 0.55), (px, py - 3.0, plat_z + 3.35), M[fascia], bevel=0.05, name='canopy_fascia'))
+    elif style == 'vault':
+        # half a cylinder along the platform, its ends trimmed with a rim
+        v = cyl(2.9, 25, (px, py - 0.4, plat_z + 3.55), M[roof], verts=40, rot=(0, math.radians(90), 0), name='canopy_vault')
+        v.scale = (1, 1, 1)
+        cut = box((26, 6.2, 3.2), (px, py - 0.4, plat_z + 3.55 - 1.6), name='vault_cut')
+        bm = v.modifiers.new('half', 'BOOLEAN')
+        bm.operation, bm.object = 'DIFFERENCE', cut
+        bpy.context.view_layer.objects.active = v
+        bpy.ops.object.modifier_apply(modifier=bm.name)
+        bpy.data.objects.remove(cut, do_unlink=True)
+        v.scale = (0.42, 1, 1)  # local x is world up once the cylinder lies along the platform
+        objs.append(v)
+        for dx in (-12.55, 12.55):
+            objs.append(box((0.25, 5.9, 0.35), (px + dx, py - 0.4, plat_z + 3.65), M[fascia], name='vault_rim'))
+        objs.append(box((25.2, 0.25, 0.3), (px, py - 3.25, plat_z + 3.6), M[fascia], name='canopy_fascia'))
+    else:  # gable
+        for s_, dy in ((1, -1.35), (-1, 1.35)):
+            objs.append(box((25, 3.0, 0.25), (px, py - 0.4 + dy, plat_z + 3.85), M[roof], bevel=0.06, rot=(math.radians(18 * s_), 0, 0), name='canopy_gable'))
+        objs.append(box((25.4, 0.3, 0.3), (px, py - 0.4, plat_z + 4.3), M[fascia], name='canopy_ridge'))
+        objs.append(box((25.2, 0.2, 0.45), (px, py - 3.25, plat_z + 3.35), M[fascia], name='canopy_fascia'))
+    ex, ey = px + 15.5, TRACK_Y - 5.0
+    objs.append(box((5.4, 4.8, 0.5), (ex, ey, DECK_Z + 1.5), M[tower], bevel=0.1, name='entrance_roof'))
+    return objs
+
+
+def build_station(signs=('01', 'AKRIVIA', 'teal'), canopy=True):
     objs = []
     px, py = STATION_X, TRACK_Y + 4.6  # platform sits behind the track, so the train faces the street
     plat_z = DECK_Z + 0.95
@@ -479,8 +513,8 @@ def build_station(signs=('01', 'AKRIVIA', 'teal')):
     # canopy: columns and a curved turmeric roof
     for dx in (-10, -5, 0, 5, 10):
         objs.append(cyl(0.16, 3.6, (px + dx, py + 0.9, plat_z + 1.8), M['ink'], verts=16, name='canopy_col'))
-    objs.append(box((25, 5.2, 0.3), (px, py - 0.4, plat_z + 3.75), M['sun'], bevel=0.12, segs=4, rot=(math.radians(-8), 0, 0), name='canopy_roof'))
-    objs.append(box((25.2, 0.2, 0.55), (px, py - 3.0, plat_z + 3.35), M['sunDeep'], bevel=0.05, name='canopy_fascia'))
+    if canopy:
+        objs += station_canopy()
     # back wall with glass panes facing the street
     objs.append(box((24, 0.25, 2.4), (px, py + 1.55, plat_z + 1.2), M['plaster'], name='platform_wall'))
     for i in range(8):
@@ -493,7 +527,6 @@ def build_station(signs=('01', 'AKRIVIA', 'teal')):
     # entrance building at street level with stairs up
     ex, ey = px + 15.5, TRACK_Y - 5.0
     objs.append(box((5, 4.4, DECK_Z + 1.0), (ex, ey, (DECK_Z + 1.0) / 2 + 0.3), M['plaster'], bevel=0.12, name='entrance_block'))
-    objs.append(box((5.4, 4.8, 0.5), (ex, ey, DECK_Z + 1.5), M['roofTeal'], bevel=0.1, name='entrance_roof'))
     objs.append(box((2.4, 0.1, 3.0), (ex, ey - 2.2, 1.85), M['glassLit'], name='entrance_door'))
     objs.append(box((3.4, 0.25, 0.8), (ex, ey - 2.4, 4.0), M['sun'], bevel=0.05, name='entrance_sign'))
     objs.append(text('METRO', (ex, ey - 2.56, 4.0), 0.62, M['ink'], name='entrance_text'))
@@ -900,15 +933,24 @@ def parse_args(extra=None):
 
 
 def main():
-    a = parse_args()
+    a = parse_args(lambda ap: ap.add_argument('--part', default='all', choices=('all', 'block', 'train')))
     groups = {
         'Base': build_base() + build_road(),
         'Viaduct': build_viaduct(),
         'Station': build_station(),
-        'Train': build_train(),
+        'Train': build_train(),  # the web page loads the train on its own (--part train)
         'Depot': build_depot(),
         'StreetLife': build_street_life(),
     }
+    if a.part == 'train':
+        groups = {'Train': groups['Train']}
+        for o in list(bpy.data.objects):  # keep only the train's parts
+            if not any(o in parts for parts, _ in groups['Train'].values()):
+                bpy.data.objects.remove(o, do_unlink=True)
+    elif a.part == 'block':
+        for parts, _ in groups.pop('Train').values():
+            for o in parts:
+                bpy.data.objects.remove(o, do_unlink=True)
     finish(groups, a)
 
 

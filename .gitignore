@@ -8,3 +8,5 @@ preview/*.glb
 preview/*.b64.txt
 *.blend
 *.blend1
+renders/glb/
+__pycache__/

@@ -158,28 +158,32 @@ const overlays = { entrance: Entrance, ailab: AiLab, moonlight: Moonlight, stack
 const withBanners = ['entrance', 'akrivia', 'coforge', 'ailab', 'moonlight']
 
 // Loads one model (once) and gives back its scene, or a clone of it (the kit is shared by every block).
+// A failed download is tried again a few seconds later; until then the block shows its simple stand-in.
 function useModel(name, load, clone = false) {
   const [root, setRoot] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!load || !name) return
     let live = true
+    let timer
     getModel(name).then((scene) => {
       if (!live) return
       const r = clone ? scene.clone(true) : scene
       r.userData = scene.userData
       setRoot(r)
+    }, () => {
+      if (live && attempt < 5) timer = setTimeout(() => setAttempt((n) => n + 1), 3000 * (attempt + 1))
     })
-    return () => { live = false }
-  }, [name, load, clone])
+    return () => { live = false; clearTimeout(timer) }
+  }, [name, load, clone, attempt])
   return root
 }
 
-export function District({ stop, onPick, onTrain, load, night }) {
+export function District({ stop, onPick, load, night }) {
   const color = palette[stop.color] || palette.sun
   const akrivia = stop.id === 'akrivia'
   const kit = useModel(akrivia ? null : 'kit', load, true)
   const own = useModel(akrivia ? 'block01' : stop.id, load)
-  useEffect(() => { if (akrivia && own) onTrain?.(own.userData.train) }, [akrivia, own, onTrain])
   const O = overlays[stop.id]
   const ready = own && (akrivia || kit)
   return (

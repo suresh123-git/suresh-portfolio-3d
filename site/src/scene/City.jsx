@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
@@ -7,8 +7,8 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { District } from './Districts.jsx'
 import { Corners, Park } from './Corners.jsx'
-import { allMaterials } from './model.js'
-import { arcOf, blockFrame, mod, outward, trackAt } from './ring.js'
+import { allMaterials, getModel, materialCount } from './model.js'
+import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const CAR_OFFSETS = [-9.6, 0, 9.6] // car centres relative to the train's middle, back to front
@@ -23,12 +23,13 @@ const GLOW = { glassLit: 3.2, lampGlow: 2.5, headlight: 4, redCross: 2.5 }
 // Moves `progress` (a ride position: station index, fractional while moving, counting on past the
 // last station around the loop) toward `target`, steers the train's cars along the track, and flies
 // the camera to each station's view. Once settled, the visitor can drag to look around.
-function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, night }) {
-  const { camera, size, scene } = useThree()
+function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, night, low }) {
+  const { camera, size, scene, invalidate } = useThree()
   const controls = useRef()
   const tween = useRef(null)
   const settled = useRef(false)
   const pad = useRef(0)
+  const awake = useRef(false)
   const look = useMemo(() => new THREE.Vector3(), [])
   const want = useMemo(() => new THREE.Vector3(), [])
   const sun = useRef()
@@ -43,8 +44,21 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     if (from === target) return
     const dur = reduce ? 0.01 : Math.min(6, 2.4 + 0.9 * Math.abs(target - from))
     tween.current = { from, to: target, t: 0, dur }
-  }, [target, progress, reduce])
-  useEffect(() => { settled.current = false }, [overview])
+    invalidate()
+  }, [target, progress, reduce, invalidate])
+  // anything that moves the camera wakes the render loop (it only draws when something changes)
+  useEffect(() => { settled.current = false; invalidate() }, [overview, cardOpen, size.width, size.height, invalidate])
+  // a slow device gets a smaller shadow map
+  useEffect(() => {
+    const L = sun.current
+    if (!L) return
+    const n = low ? 1024 : 2048
+    if (L.shadow.mapSize.x === n) return
+    L.shadow.mapSize.set(n, n)
+    L.shadow.map?.dispose()
+    L.shadow.map = null
+    invalidate()
+  }, [low, invalidate])
 
   // the headlight rides on the leading car
   useEffect(() => {
@@ -57,7 +71,10 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     head.current.target = headTarget
   }, [train, headTarget])
 
-  useFrame((state, dt) => {
+  useFrame((state, delta) => {
+    // the loop sleeps between changes, so the first frame after a pause reports the whole pause:
+    // count it as one ordinary frame (later frames keep their real length, so slow devices keep pace)
+    const dt = awake.current ? Math.min(delta, 0.25) : Math.min(delta, 1 / 60)
     const tw = tween.current
     if (tw) {
       tw.t = Math.min(1, tw.t + dt / tw.dur)
@@ -80,8 +97,11 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
 
     // on wide screens the camera frames the station in the space beside the station card
     const wide = size.width > 700
-    const padWant = wide && cardOpen && !overview ? (size.width <= 960 ? 360 : 420) + 32 : 0
+    const flat = size.height <= 500 && size.width > size.height // a phone on its side: a narrower card
+    const cardW = flat ? 300 + 24 : (size.width <= 960 ? 360 : 420) + 32
+    const padWant = wide && cardOpen && !overview ? cardW : 0
     pad.current += (padWant - pad.current) * (reduce ? 1 : 1 - Math.exp(-dt * 6))
+    if (Math.abs(padWant - pad.current) < 0.5) pad.current = padWant
     if (pad.current > 0.5) camera.setViewOffset(size.width + pad.current, size.height, pad.current, 0, size.width, size.height)
     else if (camera.view?.enabled) camera.clearViewOffset()
 
@@ -149,6 +169,8 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       head.current.intensity = 900 * f
       head.current.visible = f > 0.02
     }
+    awake.current = !!(tween.current || !settled.current || pad.current !== padWant)
+    if (awake.current) state.invalidate()
     fogColor.copy(DAY.bg).lerp(NIGHT.bg, f)
     if (scene.background?.isColor) scene.background.copy(fogColor)
     if (scene.fog) scene.fog.color.copy(fogColor)
@@ -180,10 +202,21 @@ function Environment() {
 // Fades `night` (0 day .. 1 night) toward the chosen mode and sets the glow of lit windows, lamps
 // and headlights to match. Materials keep their daytime strength in userData.
 function NightCycle({ isNight, night, reduce }) {
-  useFrame((_, dt) => {
+  const invalidate = useThree((s) => s.invalidate)
+  const seen = useRef('')
+  const fading = useRef(false)
+  useEffect(() => { invalidate() }, [isNight, invalidate])
+  useFrame((state, delta) => {
+    const dt = fading.current ? Math.min(delta, 0.25) : Math.min(delta, 1 / 60)
     const goal = isNight ? 1 : 0
+    // nothing to do once the fade is over, unless a model brought new materials
+    const key = `${night.current}:${materialCount()}`
+    if (night.current === goal && seen.current === key) return
+    seen.current = key
     night.current += (goal - night.current) * (reduce ? 1 : 1 - Math.exp(-dt * 2.5))
     if (Math.abs(goal - night.current) < 0.002) night.current = goal
+    fading.current = night.current !== goal
+    state.invalidate()
     const f = night.current
     for (const m of allMaterials()) {
       if (!m.emissive) continue
@@ -198,23 +231,60 @@ function NightCycle({ isNight, night, reduce }) {
   return null
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onReady, reduce, cardOpen, overview, isNight }) {
+// Watches how fast frames draw while something moves; if a device keeps falling under ~30 fps,
+// it asks once for the light version (lower resolution, smaller shadows, no glow pass).
+function Pace({ onSlow }) {
+  const run = useRef({ n: 0, t: 0, bad: 0, done: false })
+  useFrame((_, dt) => {
+    const r = run.current
+    if (r.done || dt > 0.25) return // a frame after a pause says nothing about speed
+    r.n += 1
+    r.t += dt
+    if (r.n < 60) return
+    const slow = r.t / r.n > 1 / 30
+    r.bad = slow ? r.bad + 1 : 0
+    r.n = 0
+    r.t = 0
+    if (r.bad >= 2) { r.done = true; onSlow() }
+  })
+  return null
+}
+
+// In the whole-city view each block is one big target: tap it to ride there.
+function PickBlock({ onSelect }) {
+  return (
+    <mesh position={[0, 16, -2]}
+      onClick={(e) => { e.stopPropagation(); if (e.delta < 8) onSelect() }}
+      onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { document.body.style.cursor = '' }}>
+      <boxGeometry args={[HALF * 2, 32, 40]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
+  )
+}
+
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, reduce, cardOpen, overview, isNight, low, onSlow }) {
   const [train, setTrain] = useState(null)
   const night = useRef(isNight ? 1 : 0)
-  const onTrain = useCallback((t) => { setTrain(t); onReady?.() }, [onReady])
-  // load the blocks around where the ride is going first (and Akrivia, which carries the train),
-  // then the rest of the loop in the background
-  const [near, setNear] = useState(() => new Set([1]))
-  const [all, setAll] = useState(false)
+  useEffect(() => {
+    let live = true
+    const load = () => getModel('train').then((s) => live && setTrain(s.userData.train), () => live && setTimeout(load, 3000))
+    load()
+    return () => { live = false }
+  }, [])
+  // the station the visit starts at loads first (the page waits for it); once it is up, its
+  // neighbours, then the rest of the loop in the background
   const here = mod(target)
+  const [near, setNear] = useState(() => new Set([here]))
+  const [all, setAll] = useState(false)
   useEffect(() => {
-    setNear((prev) => new Set([...prev, mod(here - 1), here, mod(here + 1)]))
-  }, [here])
+    setNear((prev) => new Set([...prev, here, ...(ready ? [mod(here - 1), mod(here + 1)] : [])]))
+  }, [here, ready])
   useEffect(() => {
-    if (!train) return
+    if (!ready) return
     const t = setTimeout(() => setAll(true), 2500)
     return () => clearTimeout(t)
-  }, [train])
+  }, [ready])
   // the glow pass and the stars come on as night falls, and go once the day is back
   const [dark, setDark] = useState(isNight)
   useEffect(() => {
@@ -227,20 +297,22 @@ export default function City({ stops, progress, target, onArrive, onPick, onRead
       <fog attach="fog" args={['#f1e2c8', 500, 1500]} />
       <Environment />
       <NightCycle isNight={isNight} night={night} reduce={reduce} />
-      {dark && <Stars radius={420} depth={120} count={2500} factor={7} saturation={0} fade speed={0.4} />}
-      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} night={night} />
+      {!low && <Pace onSlow={onSlow} />}
+      {dark && <Stars radius={420} depth={120} count={low ? 1200 : 2500} factor={7} saturation={0} fade speed={0.4} />}
+      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} night={night} low={low} />
       {stops.map((s, i) => {
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
-            <District stop={s} onPick={(item) => onPick(i, item)} onTrain={s.id === 'akrivia' ? onTrain : undefined} load={all || near.has(i)} night={night} />
+            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} />
+            {overview && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )
       })}
       <Corners />
       <Park />
       {train && <primitive object={train} />}
-      {dark && (
+      {dark && !low && (
         <EffectComposer multisampling={4}>
           <Bloom mipmapBlur luminanceThreshold={0.85} luminanceSmoothing={0.2} intensity={1.1} radius={0.7} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />

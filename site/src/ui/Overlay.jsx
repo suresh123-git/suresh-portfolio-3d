@@ -99,7 +99,7 @@ function Panel({ stop, picked, setPicked, onHide, restart }) {
   )
 }
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, cardOpen, setCardOpen, overview, setOverview, night, toggleNight, restart }) {
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, night, toggleNight, restart }) {
   const stop = stops[here]
   const next = stops[(here + 1) % stops.length]
   const moving = at === null
@@ -111,13 +111,16 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         </a>
         <nav>
           {(here !== 0 || overview) && (
-            <button className="pill" onClick={restart} title="Ride back to the Entrance">↺ Start over</button>
+            <button className="pill" onClick={restart} title="Ride back to the Entrance" aria-label="Start over">↺<span className="pill-text"> Start over</span></button>
           )}
           <button className={`pill ${overview ? 'on' : ''}`} aria-pressed={overview} onClick={() => setOverview(!overview)}>
             {overview ? 'Back to station' : 'Whole city'}
           </button>
           <button className="pill" aria-pressed={night} onClick={toggleNight} aria-label={night ? 'Switch to day' : 'Switch to night'}>
-            {night ? '☀ Day' : '☾ Night'}
+            {night ? '☀' : '☾'}<span className="pill-text">{night ? ' Day' : ' Night'}</span>
+          </button>
+          <button className={`pill ${sound ? 'on' : ''}`} aria-pressed={sound} onClick={toggleSound} aria-label="Train sounds" title={sound ? 'Train sounds are on' : 'Train sounds are off'}>
+            ♪<span className="pill-text"> Sound</span>
           </button>
           <a href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
           <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
@@ -144,6 +147,12 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
           ))}
           <li className="loop" aria-hidden="true"><span>↻</span></li>
         </ol>
+        {tip && (
+          <div className="tip" role="note">
+            <span>Press <b>▶</b> to ride to the next chapter<span className="tip-more">, or <b>Auto</b> for the whole tour</span>.</span>
+            <button onClick={hideTip} aria-label="Dismiss the tip">×</button>
+          </div>
+        )}
         <div className="board">
           <button className="arrow" onClick={() => step(-1)} aria-label="Previous station">◀</button>
           <div className="slots" role="status">
@@ -167,7 +176,22 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
       <div className={`loading ${ready ? 'done' : ''}`} aria-hidden={ready}>
         <div>
           <span className="logo big">M</span>
-          <p>Building the city…</p>
+          {failed ? (
+            <>
+              <p>The city didn’t arrive. Check your connection and try again.</p>
+              <p className="retry">
+                <button className="btn" onClick={retry}>Try again</button>
+                <a className="btn ghosted" href={profile.portfolio}>Open the classic site</a>
+              </p>
+            </>
+          ) : (
+            <>
+              <p>Building the city…</p>
+              <div className="bar" role="progressbar" aria-label="Loading the city" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(loaded * 100)}>
+                <i style={{ width: `${Math.max(4, loaded * 100)}%` }} />
+              </div>
+            </>
+          )}
         </div>
       </div>
     </>

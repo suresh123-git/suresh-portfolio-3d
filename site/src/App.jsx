@@ -4,7 +4,11 @@ import * as THREE from 'three'
 import City from './scene/City.jsx'
 import Overlay from './ui/Overlay.jsx'
 import { profile, stops } from './data.js'
+import { getModel, modelsFor, onProgress, progressOf } from './scene/model.js'
+import { chime, setSound, soundOn, startRumble, stopRumble } from './sound.js'
 
+// phones and tablets start at a lighter pixel ratio: a sharp enough picture for far less work
+const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function hasWebGL() {
@@ -22,6 +26,9 @@ const savedTheme = () => {
   try { const v = localStorage.getItem('metro-theme'); if (v) return v === 'night' } catch { /* private mode */ }
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
 }
+const seenTip = () => {
+  try { return localStorage.getItem('metro-tip') === 'seen' } catch { return false }
+}
 const fromHash = () => {
   const i = stops.findIndex((s) => '#' + s.id === location.hash)
   return i < 0 ? 0 : i
@@ -38,10 +45,39 @@ export default function App() {
   const [picked, setPicked] = useState(null) // index of the open item at the current station
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
+  const [loaded, setLoaded] = useState(0) // 0..1, the models the first view needs
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [low, setLow] = useState(false)
+  const [sound, setSoundState] = useState(soundOn)
+  const [tip, setTip] = useState(() => !seenTip())
   const [cardOpen, setCardOpen] = useState(true)
   const [overview, setOverview] = useState(false)
   const [night, setNight] = useState(savedTheme)
   const [webgl] = useState(hasWebGL)
+
+  // The first view needs the train and the station the visit starts at (about 1 MB); the rest of
+  // the city follows in the background once the page is up.
+  useEffect(() => {
+    if (!webgl) return
+    const names = ['train', ...modelsFor(stops[start].id)]
+    let live = true
+    const off = onProgress(() => live && setLoaded(progressOf(names)))
+    setFailed(false)
+    Promise.all(names.map(getModel)).then(
+      // give the scene two frames to take the models in before the curtain lifts
+      () => requestAnimationFrame(() => requestAnimationFrame(() => live && setReady(true))),
+      () => live && setFailed(true),
+    )
+    return () => { live = false; off() }
+  }, [webgl, start, attempt])
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+
+  const toggleSound = useCallback(() => setSoundState((v) => { setSound(!v); return !v }), [])
+  const hideTip = useCallback(() => {
+    setTip(false)
+    try { localStorage.setItem('metro-tip', 'seen') } catch { /* private mode */ }
+  }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = night ? 'night' : 'day'
@@ -56,9 +92,11 @@ export default function App() {
     setPicked(null)
     if (!keepPlaying) setPlaying(false)
     if (d === 0) return
+    hideTip()
     setAt(null)
     setTarget((t) => t + d)
-  }, [])
+    startRumble()
+  }, [hideTip])
   // go to station i the short way round the loop
   const go = useCallback((i, keepPlaying = false) => {
     let d = wrap(i - wrap(target))
@@ -72,11 +110,21 @@ export default function App() {
     go(0)
   }, [go])
 
-  const onReady = useCallback(() => setReady(true), [])
 
+  // Each station the visitor rides to is a page in the browser's history, so Back rides back.
+  // Auto ride and rides started by Back itself replace the entry instead of adding one.
+  const playingRef = useRef(false)
+  playingRef.current = playing
+  const popping = useRef(false)
   const onArrive = useCallback((p) => {
     setAt(wrap(p))
-    history.replaceState(null, '', '#' + stops[wrap(p)].id)
+    stopRumble()
+    chime()
+    const hash = '#' + stops[wrap(p)].id
+    if (location.hash === hash) { popping.current = false; return }
+    if (popping.current || playingRef.current) history.replaceState(null, '', hash)
+    else history.pushState(null, '', hash)
+    popping.current = false
   }, [])
 
   const onPick = useCallback((i, item) => {
@@ -90,6 +138,24 @@ export default function App() {
     setCardOpen(true)
     setPicked(item) // after go(), which clears it
   }, [go])
+
+  const goRef = useRef(go)
+  const hereRef = useRef(here)
+  hereRef.current = here
+  goRef.current = go
+  useEffect(() => {
+    const onPop = () => {
+      const i = fromHash()
+      popping.current = i !== hereRef.current
+      setCardOpen(true)
+      goRef.current(i)
+    }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [])
+
+  // the whole-city view: tap a block to ride there
+  const onSelect = useCallback((i) => { setCardOpen(true); go(i) }, [go])
 
   // Auto ride: wait at each station, then move on, round and round the loop.
   useEffect(() => {
@@ -125,13 +191,14 @@ export default function App() {
     <>
       <Canvas
         shadows
-        dpr={[1, 2]}
+        frameloop="demand"
+        dpr={low ? 1 : coarse ? [1, 1.5] : [1, 2]}
         camera={{ fov: 40, near: 0.5, far: 2000, position: [-20, 300, 260] }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       >
         <Suspense fallback={null}>
-          <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onReady={onReady} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} isNight={night} />
+          <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} reduce={reduceMotion}
+            cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} />
         </Suspense>
       </Canvas>
       <Overlay
@@ -145,6 +212,13 @@ export default function App() {
         playing={playing}
         setPlaying={(v) => { setPlaying(v); if (v) setOverview(false) }}
         ready={ready}
+        loaded={loaded}
+        failed={failed}
+        retry={retry}
+        sound={sound}
+        toggleSound={toggleSound}
+        tip={tip && ready && at !== null && !overview}
+        hideTip={hideTip}
         cardOpen={cardOpen}
         setCardOpen={setCardOpen}
         overview={overview}

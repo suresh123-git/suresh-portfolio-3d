@@ -22,8 +22,9 @@ curved corners and the park in the middle are drawn in the page from the same ma
 ## Layout
 
 - `site/` the website: React 19, Vite, React Three Fiber. All text is in `site/src/data.js`.
-- `blender/build_block.py` builds the Akrivia block (and the train) in Blender from code.
+- `blender/build_block.py` builds the Akrivia block and the train in Blender from code.
 - `blender/build_district.py` builds the shared street kit and the other seven districts on it.
+- `tools/export_models.sh` rebuilds every model and compresses it into `site/public/models/`.
 - `tools/fetch_polyhaven.py` downloads the CC0 textures, sky and models from Poly Haven into `assets/`.
 - `preview/` a single-page viewer for one block.
 
@@ -42,8 +43,10 @@ Needs Python 3.13 with Blender as a module (`pip install bpy`) and Node for glTF
 
 ```bash
 python3 tools/fetch_polyhaven.py 2k                       # textures, sky and models into assets/
+PY=python tools/export_models.sh                          # every model, built and compressed for the site
 python blender/build_block.py --render out.png --shot hero  # a Cycles render (shots: hero side depot apts street)
-python blender/build_block.py --glb renders/block01.glb     # web export: simplified models, flat leaves
+python blender/build_block.py --part block --glb renders/block01.glb  # web export of the block alone
+python blender/build_block.py --part train --glb renders/train.glb    # the train alone
 python blender/build_district.py --district kit --glb renders/kit.glb          # the shared street kit
 python blender/build_district.py --district coforge --glb renders/coforge.glb  # or any district id
 python blender/build_district.py --district coforge --render out.png --shot hero  # district on its kit
@@ -54,7 +57,12 @@ npx @gltf-transform/cli optimize renders/block01.glb site/public/models/block01.
 Keep `--palette false`: the page shares materials between models by name and finds lamps, lit windows
 and headlights by material name for the night scene, and palette merging renames them.
 
-Web exports leave out render-only models (the scanned jacaranda trees) and simplify the rest.
+Web exports leave out render-only models (the scanned jacaranda trees) and simplify the rest. Each
+station's platform canopy has its own shape and colours (`CANOPIES` in `build_district.py`).
+
+The page loads the train and the station a visit starts at first (about 1 MB), then the neighbouring
+stations, then the rest of the loop. Model URLs carry a hash of the models (`vite.config.js`), so a
+new build is never served a stale copy.
 
 ## Controls
 
@@ -64,7 +72,13 @@ way round the loop. At a station, drag to look around. "Whole city" shows the lo
 ☾ Night button switches to a night ride with lit windows, street lamps and the train's headlight
 (it follows the device's dark mode until chosen). Tap a banner, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
-Entrance from anywhere. Each station has its own link, such as `#stack`.
+Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
+rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
+quiet rumble while the train moves and a chime on arrival (off by default; the choice is remembered).
+
+On phones the card sits at the bottom; on a phone held sideways it sits down the right. The page only
+draws while something moves, and a device that can't keep up gets a lighter picture (lower resolution,
+smaller shadows, no night glow pass). Without JavaScript or WebGL the page shows the portfolio as text.
 
 ## Credits
 
@@ -74,4 +88,6 @@ Textures, sky and props: [Poly Haven](https://polyhaven.com), CC0. Everything el
 
 `render.yaml` is a Render Blueprint for a free static site: Render dashboard → New → Blueprint → pick
 this repo. It builds `site/` with Node 22, deploys every push to `main`, builds previews for pull
-requests, and sets cache headers: hashed scripts and styles for a year, models and photos for a day.
+requests, and sets cache headers: hashed scripts, styles and versioned models for a year, photos for a
+day. `VITE_SITE_URL` (in `render.yaml` and `site/.env`) is the address used in link previews; the
+preview image is `site/public/og.jpg`.
