@@ -90,8 +90,10 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     const portrait = size.width < size.height
     const k = portrait ? 1.75 : 1
     if (overview) {
-      look.set(0, portrait ? -40 : 0, 0)
-      want.set(n.x * 190, 270 * (portrait ? 1.5 : 1), n.y * 190)
+      // a tall phone screen is narrow, so the whole ring needs a camera much further back
+      look.set(0, portrait ? -30 : 0, 0)
+      const d = portrait ? 300 : 190
+      want.set(n.x * d, portrait ? 640 : 270, n.y * d)
     } else {
       // on phones the card covers the lower half, so aim lower and the city sits in the top half
       look.set(p.x + t.x * 2 + n.x * 0.6, portrait ? -16 : -2, p.y + t.y * 2 + n.y * 0.6)
@@ -114,7 +116,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
           c.minPolarAngle = Math.max(0.12, polar - 0.6)
           c.maxPolarAngle = Math.min(1.35, polar + 0.45)
           c.minDistance = overview ? 120 : 28
-          c.maxDistance = overview ? 480 : 120
+          c.maxDistance = overview ? 900 : 120
           c.enabled = true
           c.update()
         }
@@ -222,7 +224,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onRead
   return (
     <>
       <color attach="background" args={['#f1e2c8']} />
-      <fog attach="fog" args={['#f1e2c8', 260, 760]} />
+      <fog attach="fog" args={['#f1e2c8', 500, 1500]} />
       <Environment />
       <NightCycle isNight={isNight} night={night} reduce={reduce} />
       {dark && <Stars radius={420} depth={120} count={2500} factor={7} saturation={0} fade speed={0.4} />}

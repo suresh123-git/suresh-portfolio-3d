@@ -153,8 +153,8 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
             </div>
           </div>
           <button className="arrow go" onClick={() => step(1)} aria-label="Next station">▶</button>
-          <button className="auto" aria-pressed={playing} onClick={() => setPlaying(!playing)}>
-            {playing ? '❚❚ Pause' : '▶ Auto ride'}
+          <button className="auto" aria-pressed={playing} aria-label={playing ? 'Pause the ride' : 'Auto ride'} onClick={() => setPlaying(!playing)}>
+            {playing ? '❚❚' : '▶'}<span className="auto-label">{playing ? ' Pause' : ' Auto ride'}</span><span className="auto-short">{playing ? '' : ' Auto'}</span>
           </button>
         </div>
         {!moving && <p className="hint">{overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}

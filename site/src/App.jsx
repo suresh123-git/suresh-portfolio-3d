@@ -120,7 +120,7 @@ export default function App() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ fov: 40, near: 0.5, far: 1200, position: [-20, 300, 260] }}
+        camera={{ fov: 40, near: 0.5, far: 2000, position: [-20, 300, 260] }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       >
         <Suspense fallback={null}>
