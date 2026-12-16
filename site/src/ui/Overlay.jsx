@@ -108,7 +108,7 @@ function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem }) {
         </div>
       )}
       {stop.checkout && <Contact restart={restart} />}
-      {stop.id === 'entrance' && <p className="small">Prefer to read? <a href="?plain">Skip the ride</a> and see everything on one page.</p>}
+      {stop.id === 'entrance' && <p className="small">Prefer to read? <a href={profile.portfolio}>Skip the ride</a> and see the classic portfolio.</p>}
       {stop.id === 'entrance' && (
         <div className="build">
           <h2>{build.title}</h2>
@@ -153,8 +153,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
           </button>
           <a href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>
           <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-          <a href="?plain">Skip the ride</a>
-          <a href={profile.portfolio} target="_blank" rel="noreferrer">Classic site</a>
+          <a href={profile.portfolio}>Skip the ride</a>
         </nav>
       </header>
 

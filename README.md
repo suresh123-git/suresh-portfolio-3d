@@ -84,8 +84,9 @@ Sitemap to PDF. Add one to any item with a `story` in `site/src/data.js`; the "o
 Entrance and Checkout comes from `profile.hiring` there. Hovering or tabbing to an item in the card
 outlines its banner, stall or bench in 3D. The train's doors open at each station.
 
-`?plain` is the whole portfolio on one page without the 3D city ("Skip the ride"); browsers without
-WebGL get it too. It doesn't download three.js, and the night glow pass downloads only at night.
+"Skip the ride" in the top bar goes straight to the classic portfolio. `?plain` is the whole portfolio
+on one page without the 3D city; browsers without
+WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
 
 On phones the card sits at the bottom; on a phone held sideways it sits down the right. The page only
 draws while something moves, and a device that can't keep up gets a lighter picture (lower resolution,
