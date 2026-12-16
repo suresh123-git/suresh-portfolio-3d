@@ -82,7 +82,10 @@ that station); "Whole city" goes back to it, and the
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
-quiet rumble while the train moves and a chime on arrival (off by default; the choice is remembered).
+quiet rumble while the train moves, a chime on arrival and soft station announcements ("Next station:
+Coforge", "This is Akrivia"; off by default, and the choice is remembered). The announcements are short
+recordings in `site/public/voice`, made with the open Kokoro voice model by `tools/make_voice.py`, and
+download only once sound is on.
 
 Two items carry a case study (problem, design, a flow diagram, results): Akrivia's Kafka and Coforge's
 Sitemap to PDF. Add one to any item with a `story` in `site/src/data.js`; the "open to roles" box at the

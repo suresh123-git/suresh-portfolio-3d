@@ -5,7 +5,9 @@ import City from './scene/City.jsx'
 import Overlay from './ui/Overlay.jsx'
 import { profile, stops } from './data.js'
 import { getModel, modelsFor, onProgress, progressOf } from './scene/model.js'
-import { chime, setSound, soundOn, startRumble, stopRumble } from './sound.js'
+import { announceHere, announceNext, chime, setSound, soundOn, startRumble, stopRumble, voiceStations } from './sound.js'
+
+voiceStations(stops.map((s) => s.id))
 
 // phones and tablets that can't keep up drop to 1.5 pixels per point, still sharp enough to read
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
@@ -31,6 +33,8 @@ export default function App() {
   // Entrance again, one lap on); the station is the position modulo the number of stations.
   const progress = useRef(start)
   const [target, setTarget] = useState(start)
+  const targetRef = useRef(start) // the latest target, for announcing the next station at once
+  targetRef.current = target
   const here = wrap(target)
   const [at, setAt] = useState(start) // the station the train stands at, or null while moving
   const [picked, setPicked] = useState(null) // index of the open item at the current station
@@ -89,6 +93,8 @@ export default function App() {
     setAt(null)
     setTarget((t) => t + d)
     startRumble()
+    announceNext(stops[wrap(targetRef.current + d)].id)
+    targetRef.current += d
   }, [hideTip])
   // go to station i the short way round the loop
   const go = useCallback((i, keepPlaying = false) => {
@@ -113,6 +119,7 @@ export default function App() {
     setAt(wrap(p))
     stopRumble()
     chime()
+    announceHere(stops[wrap(p)].id)
     const hash = '#' + stops[wrap(p)].id
     if (location.hash === hash) { popping.current = false; return }
     if (popping.current || playingRef.current) history.replaceState(null, '', hash)

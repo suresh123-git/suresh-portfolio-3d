@@ -1,5 +1,5 @@
 // Optional train sounds, made in the browser (no audio files): a low rumble while the train moves
-// and a two-note chime on arrival. Off unless the visitor turns them on; the choice is remembered.
+// and a two-note chime on arrival, and recorded station announcements. Off unless the visitor turns them on; the choice is remembered.
 let ctx
 let rumble // { src, gain }
 let on = false
@@ -9,8 +9,8 @@ export const soundOn = () => on
 export function setSound(v) {
   on = v
   try { localStorage.setItem('metro-sound', v ? 'on' : 'off') } catch { /* private mode */ }
-  if (v) audio() // created inside the click, so the browser lets it play
-  else stopRumble(0.1)
+  if (v) { audio(); loadVoice() } // created inside the click, so the browser lets it play
+  else { stopRumble(0.1); stopVoice() }
 }
 
 function audio() {
@@ -94,3 +94,52 @@ export function chime() {
     o.stop(t + 1.5)
   })
 }
+
+// Station announcements: short recordings in a soft voice (made with tools/make_voice.py), "Next
+// station: Coforge" as the train leaves and "This is Akrivia" after the chime. They download only
+// once sound is on (about 230 KB for all of them).
+const clips = new Map() // 'akrivia-here' -> Promise<AudioBuffer>
+let ids = []
+let speaking // the clip playing now
+export function voiceStations(list) {
+  ids = list
+  if (on) loadVoice()
+}
+function loadVoice() {
+  const c = audio()
+  if (!c) return
+  for (const id of ids) {
+    for (const kind of ['here', 'next']) {
+      const key = `${id}-${kind}`
+      if (clips.has(key)) continue
+      const p = fetch(`./voice/${key}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then((b) => new Promise((res, rej) => c.decodeAudioData(b, res, rej)))
+      p.catch(() => clips.delete(key)) // tried again next time
+      clips.set(key, p)
+    }
+  }
+}
+function stopVoice() {
+  try { speaking?.stop() } catch { /* already ended */ }
+  speaking = null
+}
+function playClip(key, delay = 0) {
+  if (!on) return
+  const c = audio()
+  const p = c && clips.get(key)
+  if (!p) return
+  const asked = c.currentTime
+  p.then((buf) => {
+    if (!on || c.currentTime - asked > 1.5) return // too late to be useful (still downloading)
+    stopVoice()
+    const src = c.createBufferSource()
+    src.buffer = buf
+    const g = c.createGain()
+    g.gain.value = 0.9
+    src.connect(g).connect(c.destination)
+    src.start(c.currentTime + Math.max(0, delay - (c.currentTime - asked)))
+    speaking = src
+  }, () => {})
+}
+export const announceNext = (id) => playClip(`${id}-next`, 0.15)
+export const announceHere = (id) => playClip(`${id}-here`, 0.95) // after the ding-dong
