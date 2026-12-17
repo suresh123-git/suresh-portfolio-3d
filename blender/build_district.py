@@ -467,7 +467,7 @@ CANOPIES = {
 
 DISTRICTS = {
     'entrance': ('00', 'ENTRANCE', 'sun', entrance),
-    'coforge': ('02', 'COFORGE', 'sun', coforge),
+    'coforge': ('01', 'COFORGE', 'sun', coforge),
     'ailab': ('03', 'AI LAB', 'tomato', ailab),
     'moonlight': ('04', 'MOONLIGHT', 'plum', moonlight),
     'stack': ('05', 'STACK', 'teal', stack),

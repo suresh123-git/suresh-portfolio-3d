@@ -501,7 +501,7 @@ def station_canopy(style='tilt', roof='sun', fascia='sunDeep', tower='roofTeal')
     return objs
 
 
-def build_station(signs=('01', 'AKRIVIA', 'teal'), canopy=True):
+def build_station(signs=('02', 'AKRIVIA', 'teal'), canopy=True):
     objs = []
     px, py = STATION_X, TRACK_Y + 4.6  # platform sits behind the track, so the train faces the street
     plat_z = DECK_Z + 0.95

@@ -8,8 +8,8 @@ classic portfolio at https://sureshlingala.onrender.com and the store walk-throu
 | Station | District |
 |---|---|
 | 00 Entrance | Welcome plaza, a portrait billboard and "How this city was built" |
-| 01 Akrivia | Kafka Depot: parcels (events) on a conveyor, apartments and the street |
-| 02 Coforge | PDF press and a container yard of Fargate tasks under a gantry crane |
+| 01 Coforge | PDF press and a container yard of Fargate tasks under a gantry crane |
+| 02 Akrivia | Kafka Depot: parcels (events) on a conveyor, apartments and the street |
 | 03 AI Lab | Public health centre, Demo Day billboards, runner-up trophy |
 | 04 Moonlight | Observatory under a big moon |
 | 05 Stack | Bazaar: one stall per shelf of the toolbox, and a market hall |
