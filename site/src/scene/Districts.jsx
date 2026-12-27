@@ -8,6 +8,7 @@ import { useTexture } from '@react-three/drei'
 import { Base, Box, Label, Platform, Viaduct } from './Kit.jsx'
 import { getModel } from './model.js'
 import { photoColors } from './daylight.js'
+import { StationGrass } from './Nature.jsx'
 import { DECK_Y, TRACK_Z, palette } from './layout.js'
 
 const hover = {
@@ -233,19 +234,27 @@ function useModel(name, load, clone = false) {
   return root
 }
 
-export function District({ stop, onPick, load, night, active }) {
+// `here`: the train is at (or riding to) this station and the camera is with it
+export function District({ stop, onPick, load, night, active, here, low }) {
   const color = palette[stop.color] || palette.sun
   const akrivia = stop.id === 'akrivia'
   const kit = useModel(akrivia ? null : 'kit', load, true)
   const own = useModel(akrivia ? 'block01' : stop.id, load)
   const O = overlays[stop.id]
   const ready = own && (akrivia || kit)
+  const block = useRef()
+  // no leaf cards on slow devices
+  useEffect(() => {
+    if (!ready) return
+    block.current.traverse((o) => { if (o.name === 'leafCards') o.visible = !low })
+  }, [ready, low])
   return (
-    <group>
+    <group ref={block}>
       {ready ? (
         <>
           {kit && <primitive object={kit} />}
           <primitive object={own} />
+          {!low && <StationGrass block={block} here={here} />}
           <LampPools lamps={[...(kit?.userData.lamps || []), ...(own.userData.lamps || [])]} night={night} />
         </>
       ) : (

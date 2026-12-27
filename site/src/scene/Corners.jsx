@@ -6,6 +6,7 @@ import { getModel, material } from './model.js'
 import { N, R, corner, outward } from './ring.js'
 import { DECK_Y, TRACK_Z } from './layout.js'
 import { Label } from './Kit.jsx'
+import { Lawn, ParkLawn, ParkTrees } from './Nature.jsx'
 import { MIRROR_LAYER, makeMirror, waterMaterial } from './water.js'
 
 const STEPS = 20
@@ -286,15 +287,13 @@ export function Park({ onTrophy, low }) {
   useLayoutEffect(() => {
     mirrored.current.traverse((o) => { if (o.isMesh && o.text === undefined) o.layers.enable(MIRROR_LAYER) })
   }, [])
-  const leafCols = ['#5f9e45', '#7bb24f', '#4a8a3c']
   const apothem = R - 22 + 1.5 // reaches just under the blocks' back edges
   const radius = apothem / Math.cos(Math.PI / N)
   return (
     <group>
-      <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, Math.PI / N]} receiveShadow>
-        <circleGeometry args={[radius, N]} />
-        <meshStandardMaterial color="#5a9a3b" roughness={0.95} />
-      </mesh>
+      <Lawn radius={radius} sides={N} />
+      <ParkTrees trees={TREES} low={low} />
+      {!low && <ParkLawn apothem={apothem - 2} />}
       <mesh position={[0, -1.1, 0]} rotation={[0, Math.PI / N, 0]}>
         <cylinderGeometry args={[radius, radius, 2.4, N]} />
         <meshStandardMaterial color="#7a4a2a" roughness={0.7} />
@@ -312,18 +311,6 @@ export function Park({ onTrophy, low }) {
         <meshStandardMaterial color="#6aa84a" roughness={0.95} />
       </mesh>
       <Trophy onClick={onTrophy} />
-      {TREES.map(([x, z, s, c], i) => (
-        <group key={i} position={[x, 0.2, z]} scale={s}>
-          <mesh position={[0, 0.9, 0]} castShadow>
-            <cylinderGeometry args={[0.2, 0.25, 1.8, 8]} />
-            <meshStandardMaterial color="#6b4a30" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 2.8, 0]} castShadow>
-            <icosahedronGeometry args={[1.5, 1]} />
-            <meshStandardMaterial color={leafCols[Math.floor(c * 3)]} roughness={0.9} flatShading />
-          </mesh>
-        </group>
-      ))}
       </group>
     </group>
   )

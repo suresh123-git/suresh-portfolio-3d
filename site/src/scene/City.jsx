@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { District } from './Districts.jsx'
 import { Corners, LAKESIDE, Park } from './Corners.jsx'
 import { MIRROR_LAYER } from './water.js'
+import { leafy } from './foliage.js'
 import World from './World.jsx'
 import { allMaterials, getModel, materialCount } from './model.js'
 import { prepareDoors } from './doors.js'
@@ -427,6 +428,7 @@ function PickBlock({ onSelect }) {
 
 export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active }) {
   const [train, setTrain] = useState(null)
+  leafy.value = low ? 0 : 1
   const [night] = useState(() => Object.assign(makeClock(mode), { sunDir: new THREE.Vector3(0, 1, 0) }))
   useEffect(() => {
     let live = true
@@ -465,7 +467,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
-            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} active={i === here && !overview ? active : null} />
+            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} low={low} here={i === here && !overview} active={i === here && !overview ? active : null} />
             {overview && !lakeside && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )

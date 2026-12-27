@@ -81,7 +81,9 @@ time-of-day button goes from day to sunset (a low sun, long shadows, windows lig
 a night ride with lit windows, street lamps and the train's headlight (day or night follows the device's
 dark mode until chosen; the clock is `site/src/scene/daylight.js`). "Lakeside view", in the whole-city view, looks low across the park
 lake, which mirrors the trophy, the trees and the sky (`site/src/scene/water.js`); mist lies on the water
-at sunset (`Mist.jsx`). Tap a banner, stall, bench or counter in 3D, or use
+at sunset (`Mist.jsx`). Leaves, grass and flowers are made in code (`foliage.js`, `Nature.jsx`): leaf
+cards are scattered over the trees' round crowns, and grass is planted only where a top-down picture of a station's
+block shows bare lawn. Tap a banner, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
@@ -102,7 +104,7 @@ WebGL get it. It doesn't download three.js, and the glow pass downloads only at 
 On phones the card sits at the bottom, and the station map shrinks to its coloured dots; on a phone held sideways it sits down the right. The page only
 draws while something moves (the cars and boats always move, unless the device asks for reduced
 motion), and a device that can't keep up gets a lighter picture (lower resolution,
-smaller shadows, hard-edged shadows, no glow pass, no mist, and a lake that reflects only the sky; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
+smaller shadows, hard-edged shadows, no glow pass, no mist, no leaf cards or grass, and a lake that reflects only the sky; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
 
 ## Credits
 
