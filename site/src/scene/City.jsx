@@ -1,13 +1,16 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { District } from './Districts.jsx'
-import { Corners, Park } from './Corners.jsx'
+import { Corners, LAKESIDE, Park } from './Corners.jsx'
+import { MIRROR_LAYER } from './water.js'
+import { leafy } from './foliage.js'
 import World from './World.jsx'
 import { allMaterials, getModel, materialCount } from './model.js'
 import { prepareDoors } from './doors.js'
+import { colors, fx, glow, inverseACES, makeClock, mixC, mixN, photoLight, setTime, smooth } from './daylight.js'
 import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
 
 // if the file can't be fetched (say, a new deploy replaced it while the page was open), night simply has no glow
@@ -17,16 +20,22 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const CAR_OFFSETS = [-9.6, 0, 9.6] // car centres relative to the train's middle, back to front
 const ORIGIN = new THREE.Vector3()
 
-// Day and night: everything the lighting fades between.
-const DAY = { bg: new THREE.Color('#f1e2c8'), sky: new THREE.Color('#fff1d6'), ground: new THREE.Color('#8a6a4a'), hemi: 1.1, sun: new THREE.Color('#ffdcae'), sunI: 3, env: 0.35 }
-const NIGHT = { bg: new THREE.Color('#0a1224'), sky: new THREE.Color('#4a5f9a'), ground: new THREE.Color('#141018'), hemi: 0.5, sun: new THREE.Color('#9fb4ff'), sunI: 0.8, env: 0.08 }
-// how much brighter each glowing material gets at night (multiplies its own emissive strength)
-const GLOW = { glassLit: 3.2, lampGlow: 2.5, headlight: 4, redCross: 2.5 }
+// What the lighting fades between: [day, sunset, night]
+const BG = colors('#f1e2c8', '#f0a57c', '#0a1224')
+const SKY_LIGHT = colors('#fff1d6', '#ffa58c', '#4a5f9a')
+const GROUND_LIGHT = colors('#8a6a4a', '#6a4a52', '#141018')
+const HEMI = [1.1, 1.25, 0.5]
+const ENV = [0.35, 0.22, 0.08]
+const SUN = { day: new THREE.Color('#ffdcae'), dusk: new THREE.Color('#ff7e36'), moon: new THREE.Color('#9fb4ff') }
+const DUSK_UP = THREE.MathUtils.degToRad(21) // how high the sun stands at sunset
+// how much brighter each glowing material gets at night (multiplies its own emissive strength); lit
+// windows (glassLit) come on one by one instead, in their shader (daylight.js)
+const GLOW = { lampGlow: 2.5, headlight: 4, redCross: 2.5 }
 
 // Moves `progress` (a ride position: station index, fractional while moving, counting on past the
 // last station around the loop) toward `target`, steers the train's cars along the track, and flies
 // the camera to each station's view. Once settled, the visitor can drag to look around.
-function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, night, low }) {
+function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, lakeside, night, low }) {
   const { camera, size, scene, invalidate } = useThree()
   const controls = useRef()
   const tween = useRef(null)
@@ -44,6 +53,10 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
   const head = useRef()
   const headTarget = useMemo(() => new THREE.Object3D(), [])
   const fogColor = useMemo(() => new THREE.Color(), [])
+  const dir = useMemo(() => new THREE.Vector3(), [])
+  const low3 = useMemo(() => new THREE.Vector3(), [])
+  const side = useMemo(() => new THREE.Vector3(), [])
+  const above = useMemo(() => new THREE.Vector3(), [])
 
   useEffect(() => {
     settled.current = false
@@ -54,7 +67,9 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     invalidate()
   }, [target, progress, reduce, invalidate])
   // anything that moves the camera wakes the render loop (it only draws when something changes)
-  useEffect(() => { settled.current = false; invalidate() }, [overview, cardOpen, size.width, size.height, invalidate])
+  useEffect(() => { settled.current = false; invalidate() }, [overview, lakeside, cardOpen, size.width, size.height, invalidate])
+  // the lake's mirror image is lit by the same lights
+  useEffect(() => { for (const l of [sun, hemi, head]) l.current?.layers.enable(MIRROR_LAYER) }, [])
   // a slow device gets a smaller shadow map
   useEffect(() => {
     const L = sun.current
@@ -111,7 +126,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     const cardW = flat ? 300 + 24 : (size.width <= 960 ? 360 : 420) + 32
     const padWant = wide && cardOpen && !overview ? cardW : 0
     // on phones the card and the board take about 240 px at the bottom (the board alone, about 120)
-    const padYWant = !wide && portrait && !overview ? (cardOpen ? 240 : 120) : 0
+    const padYWant = lakeside ? (portrait ? 20 : 90) : !wide && portrait && !overview ? (cardOpen ? 240 : 120) : 0
     const follow = reduce ? 1 : 1 - Math.exp(-dt * 6)
     pad.current += (padWant - pad.current) * follow
     if (Math.abs(padWant - pad.current) < 0.5) pad.current = padWant
@@ -127,13 +142,24 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       camera.clearViewOffset()
     }
 
+    // the lakeside view is close to a tall trophy, so it uses a wider lens
+    const fovWant = lakeside ? (portrait ? 66 : 60) : 40
+    if (camera.fov !== fovWant) {
+      camera.fov += (fovWant - camera.fov) * (reduce ? 1 : 1 - Math.exp(-dt * 4))
+      if (Math.abs(fovWant - camera.fov) < 0.05) camera.fov = fovWant
+      camera.updateProjectionMatrix()
+    }
+
     const { p, t } = trackAt(s)
     const n = outward(t)
     // On a tall screen, back off just enough that about 40 units (the train and its platform) span
     // the screen's width: the full width of the block would leave everything small.
     const fullAspect = (W + pad.current) / (H + padY.current)
-    const k = portrait ? Math.max(1, 40 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * fullAspect) / 69.4) : 1
-    if (overview) {
+    const k = portrait ? Math.max(1, 40 / (2 * Math.tan(THREE.MathUtils.degToRad(20)) * fullAspect) / 69.4) : 1
+    if (lakeside) {
+      look.set(0, 12, 0)
+      want.set(LAKESIDE.x * 70, 13, LAKESIDE.z * 70)
+    } else if (overview) {
       // a tall phone screen is narrow, so the whole ring needs a camera much further back
       look.set(0, portrait ? -30 : 0, 0)
       const d = portrait ? 300 : 190
@@ -157,40 +183,74 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
           c.minAzimuthAngle = overview ? -Infinity : az - 1.1
           c.maxAzimuthAngle = overview ? Infinity : az + 1.1
           c.minPolarAngle = Math.max(0.12, polar - 0.6)
-          c.maxPolarAngle = Math.min(1.35, polar + 0.45)
+          c.maxPolarAngle = overview ? 1.35 : Math.min(1.35, polar + 0.45) // the whole city can tilt down to the horizon
           const dist = want.distanceTo(look)
           c.minDistance = overview ? 120 : Math.min(28, dist * 0.4)
           c.maxDistance = overview ? 900 : Math.max(120, dist * 1.4)
+          if (lakeside) { // stay between the trees, above the ground
+            c.minAzimuthAngle = az - 0.35
+            c.maxAzimuthAngle = az + 0.35
+            c.minPolarAngle = 1.2
+            c.maxPolarAngle = 1.66
+            c.minDistance = 42
+            c.maxDistance = 74
+          }
           c.enabled = true
           c.update()
         }
       }
     }
 
-    // sun (or moon) from the front left of the view; its shadow box covers the station, or the whole loop
-    const f = night.current
+    // sun (or moon) from the front left of the view; its shadow box covers the station, or the whole
+    // loop. Toward evening the sun sinks to the left, along the line, and the shadows grow long.
+    const tod = night.t
+    if (overview) dir.set(-120, 220, 140).normalize()
+    else dir.set(-40 * t.x + 45 * n.x, 62, -40 * t.y + 45 * n.y).normalize()
+    // after sunset it goes on sinking, and fades out before the moon fades in from its own side
+    const sunk = Math.max(0, Math.min(1, (tod - 1) * 2))
+    const up = DUSK_UP * (1 - 0.6 * sunk)
+    const flat2 = Math.cos(up)
+    // (over the whole city it keeps one place, whichever station the train is at)
+    if (overview) low3.set(-0.85 * flat2, Math.sin(up), 0.53 * flat2).normalize()
+    else low3.set((-0.85 * t.x + 0.53 * n.x) * flat2, Math.sin(up), (-0.85 * t.y + 0.53 * n.y) * flat2).normalize()
+    // the sun you see stands lower than the light it gives, so it is in view when the camera tilts
+    // down to the horizon; it goes right under after sunset
+    const seenUp = (lakeside ? 0.17 : 0.06) - 0.3 * sunk // from the lake, clear of the rooftops
+    night.sunDir.set(low3.x, Math.tan(seenUp) * flat2, low3.z).normalize()
+    if (tod < 1.5) dir.lerp(low3, smooth(tod)).normalize()
     const L = sun.current
     if (L) {
-      if (overview) L.position.set(-120, 220, 140)
-      else L.position.set(look.x - 40 * t.x + 45 * n.x, 60, look.z - 40 * t.y + 45 * n.y)
-      L.target.position.copy(overview ? ORIGIN : look)
-      L.target.updateMatrixWorld()
       const box = overview ? 150 : 55
+      const far = overview ? 500 : 175 // no longer than needed: everything inside is drawn again for the shadows
       const cam = L.shadow.camera
       if (cam.right !== box) {
-        cam.left = -box; cam.right = box; cam.top = box; cam.bottom = -box; cam.far = overview ? 500 : 200
+        cam.left = -box; cam.right = box; cam.top = box; cam.bottom = -box; cam.far = far
         cam.updateProjectionMatrix()
       }
-      // the bias grows with the size of a shadow texel: the whole-loop box on a phone's smaller map
-      // would otherwise let the flat park shadow itself in stripes
       const texel = (box * 2) / L.shadow.mapSize.x
-      const nb = 0.55 * texel
-      if (L.shadow.normalBias !== nb) {
-        L.shadow.normalBias = nb
-        L.shadow.bias = overview ? -0.0012 : -0.0004
+      // move the shadow box in whole texels, so edges don't crawl while the train runs straight
+      side.set(dir.z, 0, -dir.x).normalize()
+      above.crossVectors(dir, side)
+      const at = L.target.position.copy(overview ? ORIGIN : look)
+      const du = at.dot(side)
+      const dv = at.dot(above)
+      at.addScaledVector(side, Math.round(du / texel) * texel - du).addScaledVector(above, Math.round(dv / texel) * texel - dv)
+      L.target.updateMatrixWorld()
+      L.position.copy(at).addScaledVector(dir, overview ? 287 : 85 + 15 * night.dusk)
+      // soft edges: how many texels the shadow's edge is spread over, wider for the low evening sun
+      const radius = low ? 1 : overview ? 1.5 : 2.2 + 1.4 * night.dusk
+      L.shadow.radius = radius
+      // the bias grows with the size of a shadow texel and of the soft edge: the whole-loop box on a
+      // phone's smaller map would otherwise let the flat park shadow itself in stripes
+      L.shadow.normalBias = (0.55 + 0.4 * (radius - 1) + 0.35 * night.dusk) * texel
+      L.shadow.bias = overview ? -0.0012 : -0.00045
+      if (tod < 1.5) {
+        L.color.copy(SUN.day).lerp(SUN.dusk, Math.min(1, tod))
+        L.intensity = tod < 1 ? 3 + 2.2 * tod : 5.2 * (1 - sunk)
+      } else {
+        L.color.copy(SUN.moon)
+        L.intensity = 0.8 * (tod - 1.5) * 2
       }
-      L.color.copy(DAY.sun).lerp(NIGHT.sun, f)
-      L.intensity = DAY.sunI + (NIGHT.sunI - DAY.sunI) * f
     }
     // keep the depth range tight: from far away the near plane moves out, so a phone's depth buffer
     // still tells the lawn from the ground under it
@@ -200,13 +260,13 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       camera.updateProjectionMatrix()
     }
     if (hemi.current) {
-      hemi.current.color.copy(DAY.sky).lerp(NIGHT.sky, f)
-      hemi.current.groundColor.copy(DAY.ground).lerp(NIGHT.ground, f)
-      hemi.current.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * f
+      mixC(hemi.current.color, SKY_LIGHT, tod)
+      mixC(hemi.current.groundColor, GROUND_LIGHT, tod)
+      hemi.current.intensity = mixN(HEMI, tod)
     }
     if (head.current) {
-      head.current.intensity = 900 * f
-      head.current.visible = f > 0.02
+      head.current.intensity = 900 * night.glow * night.glow
+      head.current.visible = night.glow > 0.02
     }
     let doorMoving = false
     if (doors) {
@@ -217,14 +277,22 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       doorMoving = v !== dr.v || (dr.v < 1 && dr.still > 0 && dr.still <= 0.7 && !reduce) // moving, or about to open
       dr.v = v
       doors.uniform.value = v * v * (3 - 2 * v)
-      doors.inside.emissiveIntensity = 0.1 + 1.4 * f
+      doors.inside.emissiveIntensity = 0.1 + 1.4 * night.glow
     }
     awake.current = !!(tween.current || !settled.current || pad.current !== padWant || padY.current !== padYWant || doorMoving)
     if (awake.current) state.invalidate()
-    fogColor.copy(DAY.bg).lerp(NIGHT.bg, f)
+    // the glow pass switches the renderer's own tone mapping off while it is mounted
+    fx.value = state.gl.toneMapping === THREE.NoToneMapping ? 1 : 0
+    mixC(fogColor, BG, tod)
+    if (fx.value) inverseACES(fogColor)
     if (scene.background?.isColor) scene.background.copy(fogColor)
-    if (scene.fog) scene.fog.color.copy(fogColor)
-    scene.environmentIntensity = DAY.env + (NIGHT.env - DAY.env) * f
+    if (scene.fog) {
+      scene.fog.color.copy(fogColor)
+      // the deep evening haze starts further out, so a phone's far-off view of the city stays clear
+      scene.fog.near = 500 + 300 * night.dusk
+      scene.fog.far = 1500 + 200 * night.dusk
+    }
+    scene.environmentIntensity = mixN(ENV, tod)
   })
 
   return (
@@ -249,25 +317,31 @@ function Environment() {
   return null
 }
 
-// Fades `night` (0 day .. 1 night) toward the chosen mode and sets the glow of lit windows, lamps
-// and headlights to match. Materials keep their daytime strength in userData.
-function NightCycle({ isNight, night, reduce }) {
+// Moves the clock toward the chosen time of day and sets the glow of lamps, headlights and lit windows
+// to match. Materials keep their daytime strength in userData. Says when the day is fully back.
+function NightCycle({ mode, night, reduce, onDay }) {
   const invalidate = useThree((s) => s.invalidate)
   const seen = useRef('')
   const fading = useRef(false)
-  useEffect(() => { invalidate() }, [isNight, invalidate])
+  useEffect(() => { invalidate() }, [mode, invalidate])
   useFrame((state, delta) => {
     const dt = fading.current ? Math.min(delta, 0.25) : Math.min(delta, 1 / 60)
-    const goal = isNight ? 1 : 0
     // nothing to do once the fade is over, unless a model brought new materials
-    const key = `${night.current}:${materialCount()}`
-    if (night.current === goal && seen.current === key) return
+    const key = `${night.t}:${materialCount()}`
+    if (night.t === mode && seen.current === key) return
     seen.current = key
-    night.current += (goal - night.current) * (reduce ? 1 : 1 - Math.exp(-dt * 2.5))
-    if (Math.abs(goal - night.current) < 0.002) night.current = goal
-    fading.current = night.current !== goal
+    const left = mode - night.t
+    // an even pace that eases out at the end
+    const move = reduce ? Math.abs(left) : Math.min(Math.abs(left) * 2.5, 0.9) * dt
+    let t = night.t + Math.sign(left) * Math.min(Math.abs(left), move)
+    if (Math.abs(mode - t) < 0.002) t = mode
+    setTime(night, t)
+    fading.current = t !== mode
+    if (t === 0) onDay()
     state.invalidate()
-    const f = night.current
+    const f = night.glow
+    glow.value = f
+    photoLight.value = 1 - 0.35 * night.current
     for (const m of allMaterials()) {
       if (!m.emissive) continue
       const ud = m.userData
@@ -279,6 +353,19 @@ function NightCycle({ isNight, night, reduce }) {
     }
   })
   return null
+}
+
+// The stars come out a few at a time as the last light goes.
+// They stand behind the mountains and keep their distance from the camera. (Drei draws them at twice the
+// radius given, so these are 1600 to 1980 away: past the mountains, inside the camera's range.)
+function NightSky({ night, count }) {
+  const ref = useRef()
+  useFrame(({ camera }) => {
+    ref.current?.position.copy(camera.position)
+    const g = ref.current?.children[0]?.geometry
+    if (g) g.setDrawRange(0, Math.round(count * smooth((night.t - 1.3) / 0.7)))
+  })
+  return <group ref={ref}><Stars radius={800} depth={190} count={count} factor={12.5} saturation={0} fade speed={0.4} /></group>
 }
 
 // Watches how fast frames draw while something moves; if a device keeps falling under ~24 fps,
@@ -342,9 +429,10 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, isNight, low, onSlow, active }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active }) {
   const [train, setTrain] = useState(null)
-  const night = useRef(isNight ? 1 : 0)
+  leafy.value = low ? 0 : 1
+  const [night] = useState(() => Object.assign(makeClock(mode), { sunDir: new THREE.Vector3(0, 1, 0) }))
   useEffect(() => {
     let live = true
     const load = () => getModel('train').then((s) => live && setTrain(s.userData.train), () => live && setTimeout(load, 3000))
@@ -364,36 +452,34 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
     const t = setTimeout(() => setAll(true), overview ? 0 : 2500) // the whole city in view: all of it now
     return () => clearTimeout(t)
   }, [ready, overview])
-  // the glow pass and the stars come on as night falls, and go once the day is back
-  const [dark, setDark] = useState(isNight)
-  useEffect(() => {
-    const t = setTimeout(() => setDark(isNight), isNight ? 0 : 900)
-    return () => clearTimeout(t)
-  }, [isNight])
+  // the glow pass and the stars are there from the moment evening is chosen until the day is fully back
+  const [evening, setEvening] = useState(mode > 0)
+  useEffect(() => { if (mode > 0) setEvening(true) }, [mode])
+  const onDay = useCallback(() => setEvening(false), [])
   return (
     <>
       <color attach="background" args={['#f1e2c8']} />
       <fog attach="fog" args={['#f1e2c8', 500, 1500]} />
       <Environment />
-      <NightCycle isNight={isNight} night={night} reduce={reduce} />
+      <NightCycle mode={mode} night={night} reduce={reduce} onDay={onDay} />
       <Warmup go={warm && !!train} onDone={onWarm} />
       {!low && <Pace onSlow={onSlow} ready={ready} />}
-      {dark && <Stars radius={420} depth={120} count={low ? 1200 : 2500} factor={7} saturation={0} fade speed={0.4} />}
-      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} night={night} low={low} />
+      {evening && <NightSky night={night} count={low ? 1200 : 2500} />}
+      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
       {stops.map((s, i) => {
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
-            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} active={i === here && !overview ? active : null} />
-            {overview && <PickBlock onSelect={() => onSelect(i)} />}
+            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} low={low} here={i === here && !overview} active={i === here && !overview ? active : null} />
+            {overview && !lakeside && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )
       })}
-      <World night={night} active reduce={reduce} />
+      <World night={night} active reduce={reduce} low={low} />
       <Corners />
-      <Park onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
+      <Park low={low} onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
-      {dark && !low && <Suspense fallback={null}><NightFx /></Suspense>}
+      {evening && !low && <Suspense fallback={null}><NightFx night={night} /></Suspense>}
     </>
   )
 }

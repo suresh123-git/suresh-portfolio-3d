@@ -1,6 +1,8 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as THREE from 'three'
+import { addPaneCentres, patchWindows } from './daylight.js'
+import { addLeaves, patchFoliage } from './foliage.js'
 
 // Loads a district model once. Models ship as .glb; where a host only serves text (the claude.ai preview),
 // the same bytes ship base64-encoded as .glb.b64.txt.
@@ -66,12 +68,17 @@ function shareMaterials(scene) {
     o.receiveShadow = true
     const m = o.material
     if (!m.name) return
+    if (m.name === 'glassLit') addPaneCentres(o.geometry)
     const have = materials.get(m.name)
     if (have && have !== m) {
       o.material = have
       for (const k of Object.keys(m)) if (m[k]?.isTexture && m[k] !== have[k]) m[k].dispose()
       m.dispose()
-    } else if (!have) materials.set(m.name, m)
+    } else if (!have) {
+      if (m.name === 'glassLit') patchWindows(m)
+      else patchFoliage(m)
+      materials.set(m.name, m)
+    }
   })
 }
 
@@ -97,6 +104,7 @@ export function getModel(name) {
       shareMaterials(scene)
       if (train) shareMaterials(train)
       scene.updateMatrixWorld(true)
+      addLeaves(scene)
       const lamps = []
       scene.traverse((o) => {
         if (o.isMesh && o.material.name === 'street_lamp_01_glass') {

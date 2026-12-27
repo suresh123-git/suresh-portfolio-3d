@@ -7,6 +7,8 @@ import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
 import { Base, Box, Label, Platform, Viaduct } from './Kit.jsx'
 import { getModel } from './model.js'
+import { photoColors } from './daylight.js'
+import { StationGrass } from './Nature.jsx'
 import { DECK_Y, TRACK_Z, palette } from './layout.js'
 
 const hover = {
@@ -46,10 +48,15 @@ function Hit({ position, size, onClick }) {
 
 function Photo({ url, position, size }) {
   const map = useTexture(url)
+  const mat = useMemo(() => {
+    map.colorSpace = THREE.SRGBColorSpace
+    const m = new THREE.MeshBasicMaterial({ map })
+    photoColors(m)
+    return m
+  }, [map])
   return (
-    <mesh position={position}>
+    <mesh position={position} material={mat}>
       <planeGeometry args={size} />
-      <meshBasicMaterial map={map} toneMapped={false} />
     </mesh>
   )
 }
@@ -113,7 +120,7 @@ function Terminus({ onPick }) {
   ))
 }
 
-// Pools of warm light on the ground under the street lamps, faded in at night (cheap: no real lights).
+// Pools of warm light on the ground under the street lamps, faded in as evening falls (cheap: no real lights).
 let poolTex
 function poolTexture() {
   if (poolTex) return poolTex
@@ -136,7 +143,7 @@ function LampPools({ lamps, night }) {
   const halo = useMemo(() => new THREE.SpriteMaterial({ map: poolTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), [])
   const seen = useRef(-1)
   useFrame(() => {
-    const f = night.current
+    const f = night.glow * night.glow
     if (f === seen.current) return
     seen.current = f
     mat.opacity = 0.7 * f
@@ -227,19 +234,27 @@ function useModel(name, load, clone = false) {
   return root
 }
 
-export function District({ stop, onPick, load, night, active }) {
+// `here`: the train is at (or riding to) this station and the camera is with it
+export function District({ stop, onPick, load, night, active, here, low }) {
   const color = palette[stop.color] || palette.sun
   const akrivia = stop.id === 'akrivia'
   const kit = useModel(akrivia ? null : 'kit', load, true)
   const own = useModel(akrivia ? 'block01' : stop.id, load)
   const O = overlays[stop.id]
   const ready = own && (akrivia || kit)
+  const block = useRef()
+  // no leaf cards on slow devices
+  useEffect(() => {
+    if (!ready) return
+    block.current.traverse((o) => { if (o.name === 'leafCards') o.visible = !low })
+  }, [ready, low])
   return (
-    <group>
+    <group ref={block}>
       {ready ? (
         <>
           {kit && <primitive object={kit} />}
           <primitive object={own} />
+          {!low && <StationGrass block={block} here={here} />}
           <LampPools lamps={[...(kit?.userData.lamps || []), ...(own.userData.lamps || [])]} night={night} />
         </>
       ) : (

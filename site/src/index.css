@@ -105,6 +105,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* without JavaScript the page is the plain text of the portfolio */
 .nojs { max-width: 720px; margin: 0 auto; padding: 24px 20px; height: 100%; overflow-y: auto; }
 
+/* opens the low view across the park lake, from the whole-city view */
+.lakeside { justify-self: center; }
+/* the map makes room for the water there */
+.at-lake .map { display: none; }
+.lakeside[aria-pressed='true'] { background: var(--teal); color: #fff; }
+
+/* sunset: the same light interface, on a warm sky */
+[data-theme='sunset'] { --bg: #f0a57c; }
+[data-theme='sunset'] .hint { color: #fff3e6; text-shadow: 0 1px 3px #4a2030; }
+
 /* night: the city at night needs a quiet, dark interface */
 [data-theme='night'] { --bg: #0a1224; }
 [data-theme='night'] body { color: #e9ecf5; }

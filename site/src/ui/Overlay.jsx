@@ -157,7 +157,19 @@ function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem }) {
   )
 }
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, night, toggleNight, restart, onFocusItem }) {
+// The time-of-day button names what a press brings, by the current mode (day, sunset, night)
+const SunsetIcon = (
+  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" style={{ verticalAlign: '-1px' }}>
+    <path d="M1 11h14M4 8a4 4 0 0 1 8 0zM8 1v1M2 3.5l.8.7M14 3.5l-.8.7" />
+  </svg>
+)
+const NEXT_MODE = [
+  { icon: SunsetIcon, label: 'Sunset' },
+  { icon: '☾', label: 'Night' },
+  { icon: '☀', label: 'Day' },
+]
+
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem }) {
   const stop = stops[here]
   const next = stops[(here + 1) % stops.length]
   const moving = at === null
@@ -175,8 +187,8 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
           <button className={`pill ${overview ? 'on' : ''}`} aria-pressed={overview} onClick={() => setOverview(!overview)}>
             {overview ? 'Back to station' : 'Whole city'}
           </button>
-          <button className="pill" aria-pressed={night} onClick={toggleNight} aria-label={night ? 'Switch to day' : 'Switch to night'}>
-            {night ? '☀' : '☾'}<span className="pill-text">{night ? ' Day' : ' Night'}</span>
+          <button className="pill" onClick={nextMode} aria-label={`Switch to ${NEXT_MODE[mode].label.toLowerCase()}`} title={`Switch to ${NEXT_MODE[mode].label.toLowerCase()}`}>
+            {NEXT_MODE[mode].icon}<span className="pill-text"> {NEXT_MODE[mode].label}</span>
           </button>
           <Extras sound={sound} toggleSound={toggleSound} />
         </nav>
@@ -189,7 +201,12 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         </button>
       )}
 
-      <nav className="display" aria-label="Metro">
+      <nav className={`display ${lakeside ? 'at-lake' : ''}`} aria-label="Metro">
+        {overview && ready && (
+          <button className="pill lakeside" aria-pressed={lakeside} onClick={() => setLakeside(!lakeside)}>
+            {lakeside ? 'Back to the whole city' : 'Lakeside view'}
+          </button>
+        )}
         <ol className="map">
           {stops.map((s, i) => (
             <li key={s.id} className={`${i === here ? 'here' : ''} c-${s.color}`}>
@@ -224,7 +241,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
             {playing ? '❚❚' : '▶'}<span className="auto-label">{playing ? ' Pause' : ' Auto ride'}</span><span className="auto-short">{playing ? '' : ' Auto'}</span>
           </button>
         </div>
-        {!moving && <p className="hint">{overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}
+        {!moving && <p className="hint">{lakeside ? 'Drag to look across the lake' : overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}
       </nav>
 
       <div className={`loading ${ready ? 'done' : ''}`} aria-hidden={ready}>

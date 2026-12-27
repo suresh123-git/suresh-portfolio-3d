@@ -18,9 +18,8 @@ classic portfolio at https://sureshlingala.onrender.com and the store walk-throu
 
 Every district is modelled in Blender from code. The eight blocks sit on the sides of an octagon; the
 curved corners and the park in the middle are drawn in the page from the same materials. The city is
-an island: a sandy shore, a sea from turquoise shallows to deep blue, a lighthouse whose lamp sweeps the
-water at night, sailing boats, far hills and a sky that fades to the horizon
-(`site/src/scene/World.jsx`). The cars on the ring road are drawn in the page too, so they can drive;
+an island: a sandy shore, a sea from turquoise shallows to deep blue, a lighthouse with a beam at night,
+sailing boats, mountains on the horizon and a sky that changes with the time of day. The cars on the ring road are drawn in the page too, so they can drive;
 the Blender districts only keep the parked ones (`STATIC_TRAFFIC=1` puts the old still cars back).
 
 ## Layout
@@ -40,6 +39,22 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # static files in site/dist
 ```
+
+## Light, water, nature and mountains
+
+All of this is made in code in `site/src/scene/`; it adds no downloads.
+
+- `daylight.js` is the clock: 0 is day, 1 sunset, 2 night. Lights, sky, windows and glow all follow it.
+- `water.js` draws the sea and the lake: ripples, foam, sun glitter and the sky's reflection. The lake also
+  mirrors the trophy, the island and the trees, in a half-size pass that runs only while the lake is on
+  screen and seen from low down. `Mist.jsx` lays mist on the water, thickest at sunset.
+- `foliage.js` and `Nature.jsx` scatter leaf cards over the trees' round crowns and grow grass and flowers.
+  A station's grass is planted only where a top-down picture of its block shows bare lawn. A low sun
+  shines through leaves, petals and awnings.
+- `Mountains.jsx` shapes three ranges from noise, with open sea between them (`GAPS`), and paints moss,
+  rock and snow by slope and height. Their haze takes the sky's own colour.
+
+Materials from the models are changed once, by name, as they load (`model.js`), so keep the names.
 
 ## Rebuild a district model
 
@@ -77,8 +92,10 @@ The metro display at the bottom shows where the train is and the next stop: ◀ 
 keys) ride one station, Auto ride goes round and round, and the station map jumps to any stop the short
 way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
 that station); "Whole city" goes back to it, and the
-☾ Night button switches to a night ride with lit windows, street lamps and the train's headlight
-(it follows the device's dark mode until chosen). Tap a banner, stall, bench or counter in 3D, or use
+time-of-day button goes from day to sunset (a low sun, long shadows, windows lighting up one by one) to
+a night ride with lit windows, street lamps and the train's headlight (day or night follows the device's
+dark mode until chosen). "Lakeside view", in the whole-city view, looks low across the park lake to the
+trophy. Tap a banner, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
@@ -94,12 +111,13 @@ outlines its banner, stall or bench in 3D. The train's doors open at each statio
 
 "Classic site ↗" in the top bar opens the classic portfolio in a new tab. `?plain` is the whole portfolio
 on one page without the 3D city; browsers without
-WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
+WebGL get it. It doesn't download three.js, and the glow pass downloads only at sunset or night.
 
 On phones the card sits at the bottom, and the station map shrinks to its coloured dots; on a phone held sideways it sits down the right. The page only
 draws while something moves (the cars and boats always move, unless the device asks for reduced
 motion), and a device that can't keep up gets a lighter picture (lower resolution,
-smaller shadows, no night glow pass; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
+smaller shadows, hard-edged shadows, no glow pass, no mist, no leaf cards, grass blades or flowers, simpler
+mountains, and a lake that reflects only the sky; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
 
 ## Credits
 
@@ -111,4 +129,4 @@ Textures, sky and props: [Poly Haven](https://polyhaven.com), CC0. Everything el
 this repo. It builds `site/` with Node 22, deploys every push to `main`, builds previews for pull
 requests, and sets cache headers: hashed scripts, styles and versioned models for a year, photos for a
 day. `VITE_SITE_URL` (in `render.yaml` and `site/.env`) is the address used in link previews; the
-preview image is `site/public/og.jpg`.
+preview image is `site/public/og.jpg` (1200 × 630, the whole city at sunset).
