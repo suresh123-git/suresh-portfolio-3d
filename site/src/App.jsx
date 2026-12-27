@@ -1,9 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import * as THREE from 'three'
 import City from './scene/City.jsx'
 import Overlay from './ui/Overlay.jsx'
 import { profile, stops } from './data.js'
+import { MODES, TONE } from './scene/daylight.js'
 import { getModel, modelsFor, onProgress, progressOf } from './scene/model.js'
 import { announceHere, announceNext, chime, setSound, soundOn, startRumble, stopRumble, voiceStations } from './sound.js'
 
@@ -15,9 +15,10 @@ const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-r
 
 const COUNT = stops.length
 const wrap = (i) => ((i % COUNT) + COUNT) % COUNT
+// the time of day: an index into MODES (day, sunset, night)
 const savedTheme = () => {
-  try { const v = localStorage.getItem('metro-theme'); if (v) return v === 'night' } catch { /* private mode */ }
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
+  try { const i = MODES.indexOf(localStorage.getItem('metro-theme')); if (i >= 0) return i } catch { /* private mode */ }
+  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 2 : 0
 }
 const seenTip = () => {
   try { return localStorage.getItem('metro-tip') === 'seen' } catch { return false }
@@ -52,7 +53,7 @@ export default function App() {
   const [cardOpen, setCardOpen] = useState(true)
   // a visit opens on the whole city, unless its link names a station (such as #stack)
   const [overview, setOverview] = useState(() => !stops.some((s) => '#' + s.id === location.hash))
-  const [night, setNight] = useState(savedTheme)
+  const [mode, setMode] = useState(savedTheme)
 
   // The first view needs the train and the station the visit starts at (about 1 MB); the rest of
   // the city follows in the background once the page is up.
@@ -76,11 +77,12 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = night ? 'night' : 'day'
-  }, [night])
-  const toggleNight = useCallback(() => setNight((v) => {
-    try { localStorage.setItem('metro-theme', v ? 'day' : 'night') } catch { /* private mode */ }
-    return !v
+    document.documentElement.dataset.theme = MODES[mode]
+  }, [mode])
+  const nextMode = useCallback(() => setMode((m) => {
+    const next = (m + 1) % MODES.length
+    try { localStorage.setItem('metro-theme', MODES[next]) } catch { /* private mode */ }
+    return next
   }), [])
 
   const moveBy = useCallback((d, keepPlaying) => {
@@ -180,15 +182,15 @@ export default function App() {
   return (
     <>
       <Canvas
-        shadows
+        shadows="percentage"
         frameloop="demand"
         dpr={low ? (coarse ? 1.5 : 1) : [1, 2]}
         camera={{ fov: 40, near: 0.5, far: 2000, position: [-20, 300, 260] }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
+        gl={{ antialias: true, ...TONE }}
       >
         <Suspense fallback={null}>
           <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} isNight={night} low={low} onSlow={() => setLow(true)} />
+            cardOpen={cardOpen} overview={overview} mode={mode} low={low} onSlow={() => setLow(true)} />
         </Suspense>
       </Canvas>
       <Overlay
@@ -214,8 +216,8 @@ export default function App() {
         setCardOpen={setCardOpen}
         overview={overview}
         setOverview={setOverview}
-        night={night}
-        toggleNight={toggleNight}
+        mode={mode}
+        nextMode={nextMode}
         restart={restart}
       />
     </>

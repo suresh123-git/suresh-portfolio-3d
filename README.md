@@ -77,8 +77,9 @@ The metro display at the bottom shows where the train is and the next stop: ◀ 
 keys) ride one station, Auto ride goes round and round, and the station map jumps to any stop the short
 way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
 that station); "Whole city" goes back to it, and the
-☾ Night button switches to a night ride with lit windows, street lamps and the train's headlight
-(it follows the device's dark mode until chosen). Tap a banner, stall, bench or counter in 3D, or use
+time-of-day button goes from day to sunset (a low sun, long shadows, windows lighting up one by one) to
+a night ride with lit windows, street lamps and the train's headlight (day or night follows the device's
+dark mode until chosen; the clock is `site/src/scene/daylight.js`). Tap a banner, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
@@ -94,12 +95,12 @@ outlines its banner, stall or bench in 3D. The train's doors open at each statio
 
 "Classic site ↗" in the top bar opens the classic portfolio in a new tab. `?plain` is the whole portfolio
 on one page without the 3D city; browsers without
-WebGL get it. It doesn't download three.js, and the night glow pass downloads only at night.
+WebGL get it. It doesn't download three.js, and the glow pass downloads only at sunset or night.
 
 On phones the card sits at the bottom, and the station map shrinks to its coloured dots; on a phone held sideways it sits down the right. The page only
 draws while something moves (the cars and boats always move, unless the device asks for reduced
 motion), and a device that can't keep up gets a lighter picture (lower resolution,
-smaller shadows, no night glow pass; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
+smaller shadows, hard-edged shadows, no glow pass; `?lite` forces it). Without JavaScript or WebGL the page shows the portfolio as text.
 
 ## Credits
 

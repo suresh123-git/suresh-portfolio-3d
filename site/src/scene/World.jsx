@@ -1,21 +1,25 @@
 // Everything around the city: a sky with a horizon, the sea the city stands in, a sandy shore,
 // far hills, a few sailing boats and a lighthouse, and the cars driving round the ring road.
-// Day and night follow the same `night` value (0..1) as the rest of the scene.
+// Day, sunset and night follow the same clock (`night`, see daylight.js) as the rest of the scene.
 import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LOOP, N, outward, trackAt } from './ring.js'
 import { TRACK_Z } from './layout.js'
+import { INVERSE_ACES, colors, fx, mixC } from './daylight.js'
 
 const SEA_Y = -1.9
 const CITY_EDGE = 123 // apothem of the city's outer edge (blocks are 44 deep, centred 100 out)
 
+// [day, sunset, night]
 const SKY = {
-  day: { top: new THREE.Color('#8fc8ec'), horizon: new THREE.Color('#f1e2c8') },
-  night: { top: new THREE.Color('#02040c'), horizon: new THREE.Color('#0a1224') },
+  top: colors('#8fc8ec', '#4d4a86', '#02040c'),
+  mid: colors('#bcd4dc', '#c9718a', '#060b18'),
+  horizon: colors('#f1e2c8', '#f0a57c', '#0a1224'),
 }
 
-// ---- sky: a gradient dome that follows the camera (so it is always "at infinity")
+// ---- sky: a gradient dome that follows the camera (so it is always "at infinity"), with the sun low
+// over the horizon at sunset. `night.sunDir` is kept by the lighting in City.jsx.
 function Sky({ night }) {
   const { camera } = useThree()
   const ref = useRef()
@@ -23,21 +27,38 @@ function Sky({ night }) {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } },
-    vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 horizon; varying vec3 vDir;
-      void main() { float h = clamp(vDir.y, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.55)), 1.0);
-      #include <colorspace_fragment>
+    uniforms: {
+      top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
+      sunDir: { value: night.sunDir }, dusk: { value: 0 }, uFx: fx,
+    },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform float dusk; uniform float uFx; varying vec3 vDir;
+      ${INVERSE_ACES}
+      void main() {
+        vec3 dir = normalize(vDir);
+        float h = pow(clamp(dir.y, 0.0, 1.0), 0.55);
+        vec3 plain = mix(horizon, top, h);
+        vec3 evening = h < 0.45 ? mix(horizon, mid, h / 0.45) : mix(mid, top, (h - 0.45) / 0.55);
+        vec3 col = mix(plain, evening, dusk);
+        if (dusk > 0.0) {
+          float d = max(dot(dir, sunDir), 0.0);
+          float up = smoothstep(-0.02, 0.03, dir.y);
+          col += dusk * up * (vec3(0.5, 0.2, 0.05) * pow(d, 10.0) + vec3(0.6, 0.35, 0.12) * pow(d, 180.0));
+          col = min(col, vec3(0.9));
+          col = mix(col, vec3(1.0, 0.93, 0.72), dusk * up * smoothstep(0.99915, 0.9994, d));
+        }
+        if (uFx > 0.5) col = inverseACES(col);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }`,
-  }), [])
-  const seen = useRef(-1)
+  }), [night])
   useFrame(() => {
     ref.current?.position.copy(camera.position)
-    const f = night.current
-    if (f === seen.current) return
-    seen.current = f
-    mat.uniforms.top.value.copy(SKY.day.top).lerp(SKY.night.top, f)
-    mat.uniforms.horizon.value.copy(SKY.day.horizon).lerp(SKY.night.horizon, f)
+    const u = mat.uniforms
+    mixC(u.top.value, SKY.top, night.t)
+    mixC(u.mid.value, SKY.mid, night.t)
+    mixC(u.horizon.value, SKY.horizon, night.t)
+    u.dusk.value = night.dusk
   })
   return (
     <mesh ref={ref} material={mat} renderOrder={-1} frustumCulled={false}>
@@ -94,15 +115,16 @@ function Sea({ night }) {
   const sand = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), [])
   const water = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, envMapIntensity: 1.2 }), [])
   const seen = useRef(-1)
-  const dayCol = useMemo(() => new THREE.Color('#ffffff'), [])
-  const nightSea = useMemo(() => new THREE.Color('#3a4f86'), [])
-  const nightSand = useMemo(() => new THREE.Color('#3c3c52'), [])
+  const seaTint = useMemo(() => [new THREE.Color('#ffffff'), new THREE.Color(2.5, 1.0, 0.9), new THREE.Color('#3a4f86')], []) // brighter than white at sunset: the water holds the sky's light
+  const sandTint = useMemo(() => colors('#ffffff', '#ffe2cc', '#3c3c52'), [])
   useFrame(() => {
-    const f = night.current
-    if (f === seen.current) return
-    seen.current = f
-    water.color.copy(dayCol).lerp(nightSea, f)
-    sand.color.copy(dayCol).lerp(nightSand, f)
+    if (night.t === seen.current) return
+    seen.current = night.t
+    mixC(water.color, seaTint, night.t)
+    mixC(sand.color, sandTint, night.t)
+    // the low sun would burn a white streak into the water
+    water.metalness = 0.1 * (1 - night.dusk)
+    water.roughness = 0.42 + 0.33 * night.dusk
   })
   return (
     <>
@@ -201,10 +223,10 @@ function Lighthouse({ night }) {
   const beam = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffe2a0', vertexColors: true, fog: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), [])
   const seen = useRef(-1)
   useFrame(() => {
+    if (night.t === seen.current) return
+    seen.current = night.t
     const f = night.current
-    if (f === seen.current) return
-    seen.current = f
-    lamp.emissiveIntensity = 0.3 + 5 * f
+    lamp.emissiveIntensity = 0.3 + 5 * night.glow
     beam.opacity = 0.3 * f
     beam.visible = f > 0.02
   })
@@ -274,7 +296,7 @@ function Traffic({ night, active, reduce }) {
   const colored = useRef(false)
 
   useFrame((state, dt) => {
-    const f = night.current
+    const f = night.glow
     if (f !== seen.current) {
       seen.current = f
       lights.front.emissiveIntensity = 4 * f
