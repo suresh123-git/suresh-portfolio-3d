@@ -356,13 +356,16 @@ function NightCycle({ mode, night, reduce, onDay }) {
 }
 
 // The stars come out a few at a time as the last light goes.
+// They stand behind the mountains and keep their distance from the camera. (Drei draws them at twice the
+// radius given, so these are 1600 to 1980 away: past the mountains, inside the camera's range.)
 function NightSky({ night, count }) {
   const ref = useRef()
-  useFrame(() => {
+  useFrame(({ camera }) => {
+    ref.current?.position.copy(camera.position)
     const g = ref.current?.children[0]?.geometry
     if (g) g.setDrawRange(0, Math.round(count * smooth((night.t - 1.3) / 0.7)))
   })
-  return <group ref={ref}><Stars radius={420} depth={120} count={count} factor={7} saturation={0} fade speed={0.4} /></group>
+  return <group ref={ref}><Stars radius={800} depth={190} count={count} factor={12.5} saturation={0} fade speed={0.4} /></group>
 }
 
 // Watches how fast frames draw while something moves; if a device keeps falling under ~24 fps,

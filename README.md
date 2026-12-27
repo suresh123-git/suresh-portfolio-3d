@@ -19,8 +19,9 @@ classic portfolio at https://sureshlingala.onrender.com and the store walk-throu
 Every district is modelled in Blender from code. The eight blocks sit on the sides of an octagon; the
 curved corners and the park in the middle are drawn in the page from the same materials. The city is
 an island: a sandy shore, a sea from turquoise shallows to deep blue, a lighthouse whose lamp sweeps the
-water at night, sailing boats, far hills and a sky that fades to the horizon
-(`site/src/scene/World.jsx`). The cars on the ring road are drawn in the page too, so they can drive;
+water at night, sailing boats and a sky that fades to the horizon
+(`site/src/scene/World.jsx`), with ranges of mountains around it, shaped from noise and painted with moss, rock and
+snow by slope and height (`Mountains.jsx`). The cars on the ring road are drawn in the page too, so they can drive;
 the Blender districts only keep the parked ones (`STATIC_TRAFFIC=1` puts the old still cars back).
 
 ## Layout

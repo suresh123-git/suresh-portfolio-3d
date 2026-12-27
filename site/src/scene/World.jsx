@@ -1,5 +1,5 @@
 // Everything around the city: a sky with a horizon, the sea the city stands in, a sandy shore,
-// far hills, a few sailing boats and a lighthouse, and the cars driving round the ring road.
+// mountains (Mountains.jsx), a few sailing boats and a lighthouse, and the cars driving round the ring road.
 // Day, sunset and night follow the same clock (`night`, see daylight.js) as the rest of the scene.
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -8,6 +8,7 @@ import { LOOP, N, outward, trackAt } from './ring.js'
 import { TRACK_Z } from './layout.js'
 import { INVERSE_ACES, SKY_GLSL, colors, fx, mixC, sky } from './daylight.js'
 import { Mist } from './Mist.jsx'
+import { Mountains } from './Mountains.jsx'
 import { MIRROR_LAYER, waterMaterial, waterTime } from './water.js'
 
 const SEA_Y = -1.9
@@ -133,28 +134,6 @@ function Sea({ night }) {
       <mesh geometry={sea} material={water} receiveShadow />
     </>
   )
-}
-
-// ---- far hills, low-poly, hazed by the fog
-function Hills() {
-  const hills = useMemo(() => {
-    const out = []
-    let seed = 7
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2 + rnd() * 0.2
-      const r = 950 + rnd() * 350
-      out.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, h: 50 + rnd() * 110, w: 120 + rnd() * 160, c: rnd() })
-    }
-    return out
-  }, [])
-  const cols = ['#7fa889', '#6f9a86', '#8fb091']
-  return hills.map((h, i) => (
-    <mesh key={i} position={[h.x, SEA_Y - 2 + h.h / 2, h.z]} rotation={[0, i, 0]}>
-      <coneGeometry args={[h.w, h.h, 6, 1]} />
-      <meshStandardMaterial color={cols[Math.floor(h.c * 3)]} roughness={1} flatShading />
-    </mesh>
-  ))
 }
 
 // ---- boats and a lighthouse
@@ -358,7 +337,7 @@ export default function World({ night, active, reduce, low }) {
       <Tide active={active} reduce={reduce} />
       <Sea night={night} />
       {!low && <Mist night={night} />}
-      <Hills />
+      <Mountains low={low} />
       <Boats active={active} reduce={reduce} />
       <Lighthouse night={night} />
       <Traffic night={night} active={active} reduce={reduce} />
