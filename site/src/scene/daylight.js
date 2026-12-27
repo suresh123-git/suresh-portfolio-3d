@@ -138,6 +138,7 @@ export const sky = {
   horizon: { value: new THREE.Color() },
   sunDir: { value: new THREE.Vector3(0, 1, 0) },
   dusk: { value: 0 },
+  dark: { value: 0 }, // how much night
 }
 // The colour as it should look on screen (after tone mapping), without the sun's disc
 export const SKY_GLSL = `

@@ -50,6 +50,7 @@ function Sky({ night }) {
     mixC(sky.mid.value, SKY.mid, night.t)
     mixC(sky.horizon.value, SKY.horizon, night.t)
     sky.dusk.value = night.dusk
+    sky.dark.value = night.current
     sky.sunDir.value.copy(night.sunDir)
   })
   return (

@@ -266,7 +266,7 @@ const LAKE_Y = 0.24
 
 // The lake mirrors the trophy, the island, the trees and the sky. On slow devices, only the sky.
 function Lake({ low }) {
-  const mirror = useMemo(() => makeMirror(LAKE_Y), [])
+  const mirror = useMemo(() => makeMirror(LAKE_Y, 27.5), [])
   const mat = useMemo(() => waterMaterial({
     color: '#3f8fb5', lake: true, tile: 13, strength: 0.16, fresnel: 3,
     foam: 'd = min(27.0 - length(w), length(w) - 12.2);',

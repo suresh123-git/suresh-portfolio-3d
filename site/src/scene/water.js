@@ -59,7 +59,7 @@ export function waterMaterial({ foam, tile, strength, fresnel, lake = false, ...
     Object.assign(shader.uniforms, sky, own, { uTime: waterTime, uRipple: { value: rippleTexture() } })
     shader.vertexShader = 'varying vec3 vWater;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWater = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = `varying vec3 vWater;
-uniform float uTime; uniform sampler2D uRipple;
+uniform float uTime; uniform sampler2D uRipple; uniform float dark;
 uniform float uMirror; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMatrix;
 ${INVERSE_ACES}
 ${SKY_GLSL}
@@ -96,6 +96,7 @@ ${SKY_GLSL}
   float white = clamp(0.75 * edge * smoothstep(0.2, 0.6, n2 + 0.2) + 0.4 * wash, 0.0, 0.8);`}
   vec3 light = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02));
   vec3 foamLight = min(light, vec3(1.0)) * 0.85;
+  foamLight = mix(foamLight, vec3(dot(foamLight, vec3(0.3, 0.5, 0.2))) * vec3(0.16, 0.2, 0.3), dark); // pale, not glowing, in the dark
   outgoingLight = mix(mix(totalDiffuse, mirrored, fres), foamLight, white) + min(reflectedLight.directSpecular * 0.4, vec3(3.0)) * (1.0 - white);
   #include <opaque_fragment>`)
   }
@@ -106,7 +107,7 @@ ${SKY_GLSL}
 // Draws the lake's mirror image, seen from under the water, into a small texture. Called just before the
 // lake itself is drawn, so it costs nothing while the lake is out of view. From high above the water
 // shows its own colour rather than a reflection, so there the pass is skipped too.
-export function makeMirror(y) {
+export function makeMirror(y, radius) {
   const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType })
   const cam = new THREE.PerspectiveCamera()
   cam.layers.set(MIRROR_LAYER)
@@ -119,6 +120,17 @@ export function makeMirror(y) {
   const clip = new THREE.Vector4()
   const q = new THREE.Vector4()
   let busy = false
+  // whether any of the water is on screen: its middle, or points round its edge
+  const seen = (camera) => {
+    for (let i = 0; i <= 24; i++) {
+      const r = i ? radius : 0
+      up.set(Math.sin(i / 24 * Math.PI * 2) * r, y, Math.cos(i / 24 * Math.PI * 2) * r).applyMatrix4(camera.matrixWorldInverse)
+      if (up.z > -camera.near) continue
+      up.applyMatrix4(camera.projectionMatrix)
+      if (Math.abs(up.x) < 1.02 && Math.abs(up.y) < 1.02) return true
+    }
+    return false
+  }
   return {
     target,
     render(gl, scene, camera, uniforms, off) {
@@ -127,7 +139,7 @@ export function makeMirror(y) {
       const steep = Math.asin(Math.min(1, Math.max(0, (eye.y - y) / eye.length())))
       const amount = off ? 0 : 1 - THREE.MathUtils.smoothstep(steep, 0.55, 0.75) // about 30 to 43 degrees
       uniforms.uMirror.value = amount
-      if (amount <= 0 || eye.y <= y) { uniforms.uMirror.value = 0; return }
+      if (amount <= 0 || eye.y <= y || !seen(camera)) { uniforms.uMirror.value = 0; return }
       gl.getDrawingBufferSize(size).multiplyScalar(0.5)
       const k = Math.min(1, 1024 / Math.max(size.x, size.y))
       const W = Math.round(size.x * k)
