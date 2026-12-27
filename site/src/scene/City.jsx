@@ -4,7 +4,8 @@ import { OrbitControls, Stars } from '@react-three/drei'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { District } from './Districts.jsx'
-import { Corners, Park } from './Corners.jsx'
+import { Corners, LAKESIDE, Park } from './Corners.jsx'
+import { MIRROR_LAYER } from './water.js'
 import World from './World.jsx'
 import { allMaterials, getModel, materialCount } from './model.js'
 import { prepareDoors } from './doors.js'
@@ -33,7 +34,7 @@ const GLOW = { lampGlow: 2.5, headlight: 4, redCross: 2.5 }
 // Moves `progress` (a ride position: station index, fractional while moving, counting on past the
 // last station around the loop) toward `target`, steers the train's cars along the track, and flies
 // the camera to each station's view. Once settled, the visitor can drag to look around.
-function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, night, low }) {
+function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, lakeside, night, low }) {
   const { camera, size, scene, invalidate } = useThree()
   const controls = useRef()
   const tween = useRef(null)
@@ -65,7 +66,9 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     invalidate()
   }, [target, progress, reduce, invalidate])
   // anything that moves the camera wakes the render loop (it only draws when something changes)
-  useEffect(() => { settled.current = false; invalidate() }, [overview, cardOpen, size.width, size.height, invalidate])
+  useEffect(() => { settled.current = false; invalidate() }, [overview, lakeside, cardOpen, size.width, size.height, invalidate])
+  // the lake's mirror image is lit by the same lights
+  useEffect(() => { for (const l of [sun, hemi, head]) l.current?.layers.enable(MIRROR_LAYER) }, [])
   // a slow device gets a smaller shadow map
   useEffect(() => {
     const L = sun.current
@@ -122,7 +125,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     const cardW = flat ? 300 + 24 : (size.width <= 960 ? 360 : 420) + 32
     const padWant = wide && cardOpen && !overview ? cardW : 0
     // on phones the card and the board take about 240 px at the bottom (the board alone, about 120)
-    const padYWant = !wide && portrait && !overview ? (cardOpen ? 240 : 120) : 0
+    const padYWant = lakeside ? (portrait ? 20 : 90) : !wide && portrait && !overview ? (cardOpen ? 240 : 120) : 0
     const follow = reduce ? 1 : 1 - Math.exp(-dt * 6)
     pad.current += (padWant - pad.current) * follow
     if (Math.abs(padWant - pad.current) < 0.5) pad.current = padWant
@@ -138,13 +141,24 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
       camera.clearViewOffset()
     }
 
+    // the lakeside view is close to a tall trophy, so it uses a wider lens
+    const fovWant = lakeside ? (portrait ? 66 : 60) : 40
+    if (camera.fov !== fovWant) {
+      camera.fov += (fovWant - camera.fov) * (reduce ? 1 : 1 - Math.exp(-dt * 4))
+      if (Math.abs(fovWant - camera.fov) < 0.05) camera.fov = fovWant
+      camera.updateProjectionMatrix()
+    }
+
     const { p, t } = trackAt(s)
     const n = outward(t)
     // On a tall screen, back off just enough that about 40 units (the train and its platform) span
     // the screen's width: the full width of the block would leave everything small.
     const fullAspect = (W + pad.current) / (H + padY.current)
-    const k = portrait ? Math.max(1, 40 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * fullAspect) / 69.4) : 1
-    if (overview) {
+    const k = portrait ? Math.max(1, 40 / (2 * Math.tan(THREE.MathUtils.degToRad(20)) * fullAspect) / 69.4) : 1
+    if (lakeside) {
+      look.set(0, 12, 0)
+      want.set(LAKESIDE.x * 70, 13, LAKESIDE.z * 70)
+    } else if (overview) {
       // a tall phone screen is narrow, so the whole ring needs a camera much further back
       look.set(0, portrait ? -30 : 0, 0)
       const d = portrait ? 300 : 190
@@ -172,6 +186,14 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
           const dist = want.distanceTo(look)
           c.minDistance = overview ? 120 : Math.min(28, dist * 0.4)
           c.maxDistance = overview ? 900 : Math.max(120, dist * 1.4)
+          if (lakeside) { // stay between the trees, above the ground
+            c.minAzimuthAngle = az - 0.35
+            c.maxAzimuthAngle = az + 0.35
+            c.minPolarAngle = 1.2
+            c.maxPolarAngle = 1.66
+            c.minDistance = 42
+            c.maxDistance = 74
+          }
           c.enabled = true
           c.update()
         }
@@ -187,10 +209,12 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, n
     const sunk = Math.max(0, Math.min(1, (tod - 1) * 2))
     const up = DUSK_UP * (1 - 0.6 * sunk)
     const flat2 = Math.cos(up)
-    low3.set((-0.85 * t.x + 0.53 * n.x) * flat2, Math.sin(up), (-0.85 * t.y + 0.53 * n.y) * flat2).normalize()
+    // (over the whole city it keeps one place, whichever station the train is at)
+    if (overview) low3.set(-0.85 * flat2, Math.sin(up), 0.53 * flat2).normalize()
+    else low3.set((-0.85 * t.x + 0.53 * n.x) * flat2, Math.sin(up), (-0.85 * t.y + 0.53 * n.y) * flat2).normalize()
     // the sun you see stands lower than the light it gives, so it is in view when the camera tilts
     // down to the horizon; it goes right under after sunset
-    const seenUp = 0.06 - 0.2 * sunk
+    const seenUp = (lakeside ? 0.17 : 0.06) - 0.3 * sunk // from the lake, clear of the rooftops
     night.sunDir.set(low3.x, Math.tan(seenUp) * flat2, low3.z).normalize()
     if (tod < 1.5) dir.lerp(low3, smooth(tod)).normalize()
     const L = sun.current
@@ -401,7 +425,7 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, mode, low, onSlow, active }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active }) {
   const [train, setTrain] = useState(null)
   const [night] = useState(() => Object.assign(makeClock(mode), { sunDir: new THREE.Vector3(0, 1, 0) }))
   useEffect(() => {
@@ -436,19 +460,19 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       <Warmup go={warm && !!train} onDone={onWarm} />
       {!low && <Pace onSlow={onSlow} ready={ready} />}
       {evening && <NightSky night={night} count={low ? 1200 : 2500} />}
-      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} night={night} low={low} />
+      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
       {stops.map((s, i) => {
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
             <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} active={i === here && !overview ? active : null} />
-            {overview && <PickBlock onSelect={() => onSelect(i)} />}
+            {overview && !lakeside && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )
       })}
-      <World night={night} active reduce={reduce} />
+      <World night={night} active reduce={reduce} low={low} />
       <Corners />
-      <Park onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
+      <Park low={low} onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
       {evening && !low && <Suspense fallback={null}><NightFx night={night} /></Suspense>}
     </>

@@ -1,11 +1,12 @@
 // The curved pieces between blocks, and the park in the middle of the loop. Built here rather than in
 // Blender because their shape follows from the ring; they reuse the Blender kit's own materials.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { getModel, material } from './model.js'
 import { N, R, corner, outward } from './ring.js'
 import { DECK_Y, TRACK_Z } from './layout.js'
 import { Label } from './Kit.jsx'
+import { MIRROR_LAYER, makeMirror, waterMaterial } from './water.js'
 
 const STEPS = 20
 // The inner edge of the corner stops short of the block's back edge: the curve is too tight there
@@ -150,6 +151,13 @@ export function Corners() {
 }
 
 // ---- the park in the middle of the loop: a lawn, a lake with an island sign, and trees
+// Where the lakeside view stands: this way from the middle of the park, looking across at the trophy with
+// the evening sun low beside it
+export const LAKESIDE = (() => {
+  const a = Math.atan2(0.85, -0.53) - 0.33
+  return { x: Math.sin(a), z: Math.cos(a) }
+})()
+
 const TREES = (() => {
   const out = []
   let seed = 11
@@ -157,7 +165,17 @@ const TREES = (() => {
   for (let k = 0; k < 70; k++) {
     const a = rnd() * Math.PI * 2
     const r = 40 + rnd() * 32
-    out.push([Math.cos(a) * r, Math.sin(a) * r, 1 + rnd() * 0.9, rnd()])
+    let x = Math.cos(a) * r
+    let z = Math.sin(a) * r
+    // keep the view across the lake open: a tree standing in its line steps aside
+    const ahead = x * LAKESIDE.x + z * LAKESIDE.z
+    const aside = x * LAKESIDE.z - z * LAKESIDE.x
+    if (ahead > 0 && Math.abs(aside) < 11) {
+      const step = (aside < 0 ? -11 : 11) - aside
+      x += LAKESIDE.z * step
+      z -= LAKESIDE.x * step
+    }
+    out.push([x, z, 1 + rnd() * 0.9, rnd()])
   }
   return out
 })()
@@ -244,7 +262,30 @@ function Trophy({ onClick }) {
   )
 }
 
-export function Park({ onTrophy }) {
+const LAKE_Y = 0.24
+
+// The lake mirrors the trophy, the island, the trees and the sky. On slow devices, only the sky.
+function Lake({ low }) {
+  const mirror = useMemo(() => makeMirror(LAKE_Y), [])
+  const mat = useMemo(() => waterMaterial({
+    color: '#3f8fb5', lake: true, tile: 13, strength: 0.16, fresnel: 3,
+    foam: 'd = min(27.0 - length(w), length(w) - 12.2);',
+  }), [])
+  useEffect(() => () => { mirror.target.dispose(); mat.dispose() }, [mirror, mat])
+  return (
+    <mesh position={[0, LAKE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat} receiveShadow
+      onBeforeRender={(gl, scene, camera) => mirror.render(gl, scene, camera, mat.userData.uniforms, low)}>
+      <circleGeometry args={[27.5, 64]} />
+    </mesh>
+  )
+}
+
+export function Park({ onTrophy, low }) {
+  // what the lake reflects (small lettering is left out)
+  const mirrored = useRef()
+  useLayoutEffect(() => {
+    mirrored.current.traverse((o) => { if (o.isMesh && o.text === undefined) o.layers.enable(MIRROR_LAYER) })
+  }, [])
   const leafCols = ['#5f9e45', '#7bb24f', '#4a8a3c']
   const apothem = R - 22 + 1.5 // reaches just under the blocks' back edges
   const radius = apothem / Math.cos(Math.PI / N)
@@ -263,10 +304,8 @@ export function Park({ onTrophy }) {
         <ringGeometry args={[27, 29, 64]} />
         <meshStandardMaterial color="#d8d0c4" roughness={0.9} />
       </mesh>
-      <mesh position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[27.5, 64]} />
-        <meshStandardMaterial color="#3f8fb5" roughness={0.08} metalness={0.15} />
-      </mesh>
+      <Lake low={low} />
+      <group ref={mirrored}>
       {/* island with the trophy: 2nd in India at Google Build with AI 2026 */}
       <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
         <cylinderGeometry args={[11.5, 12.5, 0.8, 40]} />
@@ -285,6 +324,7 @@ export function Park({ onTrophy }) {
           </mesh>
         </group>
       ))}
+      </group>
     </group>
   )
 }

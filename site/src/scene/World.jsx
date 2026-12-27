@@ -1,12 +1,14 @@
 // Everything around the city: a sky with a horizon, the sea the city stands in, a sandy shore,
 // far hills, a few sailing boats and a lighthouse, and the cars driving round the ring road.
 // Day, sunset and night follow the same clock (`night`, see daylight.js) as the rest of the scene.
-import { useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LOOP, N, outward, trackAt } from './ring.js'
 import { TRACK_Z } from './layout.js'
-import { INVERSE_ACES, colors, fx, mixC } from './daylight.js'
+import { INVERSE_ACES, SKY_GLSL, colors, fx, mixC, sky } from './daylight.js'
+import { Mist } from './Mist.jsx'
+import { MIRROR_LAYER, waterMaterial, waterTime } from './water.js'
 
 const SEA_Y = -1.9
 const CITY_EDGE = 123 // apothem of the city's outer edge (blocks are 44 deep, centred 100 out)
@@ -27,38 +29,28 @@ function Sky({ night }) {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: {
-      top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
-      sunDir: { value: night.sunDir }, dusk: { value: 0 }, uFx: fx,
-    },
+    uniforms: { ...sky, uFx: fx },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform float dusk; uniform float uFx; varying vec3 vDir;
+    fragmentShader: `uniform float uFx; varying vec3 vDir;
       ${INVERSE_ACES}
+      ${SKY_GLSL}
       void main() {
         vec3 dir = normalize(vDir);
-        float h = pow(clamp(dir.y, 0.0, 1.0), 0.55);
-        vec3 plain = mix(horizon, top, h);
-        vec3 evening = h < 0.45 ? mix(horizon, mid, h / 0.45) : mix(mid, top, (h - 0.45) / 0.55);
-        vec3 col = mix(plain, evening, dusk);
-        if (dusk > 0.0) {
-          float d = max(dot(dir, sunDir), 0.0);
-          float up = smoothstep(-0.02, 0.03, dir.y);
-          col += dusk * up * (vec3(0.5, 0.2, 0.05) * pow(d, 10.0) + vec3(0.6, 0.35, 0.12) * pow(d, 180.0));
-          col = min(col, vec3(0.9));
-          col = mix(col, vec3(1.0, 0.93, 0.72), dusk * up * smoothstep(0.99915, 0.9994, d));
-        }
+        vec3 col = skyColor(dir);
+        col = mix(col, vec3(1.0, 0.93, 0.72), dusk * smoothstep(-0.02, 0.03, dir.y) * smoothstep(0.99915, 0.9994, dot(dir, sunDir)));
         if (uFx > 0.5) col = inverseACES(col);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
-  }), [night])
+  }), [])
+  useLayoutEffect(() => { ref.current.layers.enable(MIRROR_LAYER) }, [])
   useFrame(() => {
     ref.current?.position.copy(camera.position)
-    const u = mat.uniforms
-    mixC(u.top.value, SKY.top, night.t)
-    mixC(u.mid.value, SKY.mid, night.t)
-    mixC(u.horizon.value, SKY.horizon, night.t)
-    u.dusk.value = night.dusk
+    mixC(sky.top.value, SKY.top, night.t)
+    mixC(sky.mid.value, SKY.mid, night.t)
+    mixC(sky.horizon.value, SKY.horizon, night.t)
+    sky.dusk.value = night.dusk
+    sky.sunDir.value.copy(night.sunDir)
   })
   return (
     <mesh ref={ref} material={mat} renderOrder={-1} frustumCulled={false}>
@@ -102,6 +94,17 @@ function ringGeometry(rings, round = 1e9, soft = 0) {
   return g
 }
 
+// How far out from the waterline a point is: the sand meets the water about 12.4 out from the city's
+// edge, on the same half-rounded octagon as ringGeometry draws.
+const SHORELINE = `float sector = mod(atan(w.x, w.y), ${(Math.PI * 2 / N).toFixed(6)});
+  d = length(w) / (0.45 / cos(sector - ${(Math.PI / N).toFixed(6)}) + 0.55) - ${(CITY_EDGE + 12.4).toFixed(1)};`
+
+// Moves the water and the mist. They stand still for visitors who asked for less motion.
+function Tide({ active, reduce }) {
+  useFrame((state, dt) => { if (active && !reduce) waterTime.value += Math.min(dt, 0.1) })
+  return null
+}
+
 function Sea({ night }) {
   // the shore slopes from just under the city's edge down into the water; the sea goes from shallow
   // turquoise near the shore to deep blue, and fades into the haze at the horizon
@@ -113,7 +116,7 @@ function Sea({ night }) {
     [CITY_EDGE + 200, SEA_Y, '#2f83b4'], [600, SEA_Y, '#2a76a8'], [2200, SEA_Y, '#2a76a8'],
   ], CITY_EDGE + 260, 0.55), [])
   const sand = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), [])
-  const water = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, envMapIntensity: 1.2 }), [])
+  const water = useMemo(() => waterMaterial({ vertexColors: true, foam: SHORELINE, tile: 26, strength: 0.3, fresnel: 5 }), [])
   const seen = useRef(-1)
   const seaTint = useMemo(() => [new THREE.Color('#ffffff'), new THREE.Color(2.5, 1.0, 0.9), new THREE.Color('#3a4f86')], []) // brighter than white at sunset: the water holds the sky's light
   const sandTint = useMemo(() => colors('#ffffff', '#ffe2cc', '#3c3c52'), [])
@@ -122,9 +125,6 @@ function Sea({ night }) {
     seen.current = night.t
     mixC(water.color, seaTint, night.t)
     mixC(sand.color, sandTint, night.t)
-    // the low sun would burn a white streak into the water
-    water.metalness = 0.1 * (1 - night.dusk)
-    water.roughness = 0.42 + 0.33 * night.dusk
   })
   return (
     <>
@@ -350,11 +350,13 @@ function Traffic({ night, active, reduce }) {
   )
 }
 
-export default function World({ night, active, reduce }) {
+export default function World({ night, active, reduce, low }) {
   return (
     <>
       <Sky night={night} />
+      <Tide active={active} reduce={reduce} />
       <Sea night={night} />
+      {!low && <Mist night={night} />}
       <Hills />
       <Boats active={active} reduce={reduce} />
       <Lighthouse night={night} />

@@ -53,6 +53,11 @@ export default function App() {
   const [cardOpen, setCardOpen] = useState(true)
   // a visit opens on the whole city, unless its link names a station (such as #stack)
   const [overview, setOverview] = useState(() => !stops.some((s) => '#' + s.id === location.hash))
+  // the low view across the lake, opened from the whole-city view
+  const [lakeside, setLakeside] = useState(false)
+  useEffect(() => { if (!overview) setLakeside(false) }, [overview])
+  const lakesideRef = useRef(false)
+  lakesideRef.current = lakeside
   const [mode, setMode] = useState(savedTheme)
 
   // The first view needs the train and the station the visit starts at (about 1 MB); the rest of
@@ -172,7 +177,7 @@ export default function App() {
       if (e.target.closest?.('input, textarea, button, a')) return
       if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
       if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
-      if (e.key === 'Escape') { setPicked(null); setOverview(false) }
+      if (e.key === 'Escape') { setPicked(null); if (lakesideRef.current) setLakeside(false); else setOverview(false) }
       if (e.key === 'Home') { e.preventDefault(); restart() }
     }
     addEventListener('keydown', onKey)
@@ -190,7 +195,7 @@ export default function App() {
       >
         <Suspense fallback={null}>
           <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} mode={mode} low={low} onSlow={() => setLow(true)} />
+            cardOpen={cardOpen} overview={overview} lakeside={overview && lakeside} mode={mode} low={low} onSlow={() => setLow(true)} />
         </Suspense>
       </Canvas>
       <Overlay
@@ -216,6 +221,8 @@ export default function App() {
         setCardOpen={setCardOpen}
         overview={overview}
         setOverview={setOverview}
+        lakeside={overview && lakeside}
+        setLakeside={setLakeside}
         mode={mode}
         nextMode={nextMode}
         restart={restart}

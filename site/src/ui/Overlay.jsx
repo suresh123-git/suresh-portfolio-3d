@@ -169,7 +169,7 @@ const NEXT_MODE = [
   { icon: '☀', label: 'Day' },
 ]
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, mode, nextMode, restart, onFocusItem }) {
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem }) {
   const stop = stops[here]
   const next = stops[(here + 1) % stops.length]
   const moving = at === null
@@ -201,7 +201,12 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         </button>
       )}
 
-      <nav className="display" aria-label="Metro">
+      <nav className={`display ${lakeside ? 'at-lake' : ''}`} aria-label="Metro">
+        {overview && ready && (
+          <button className="pill lakeside" aria-pressed={lakeside} onClick={() => setLakeside(!lakeside)}>
+            {lakeside ? 'Back to the whole city' : 'Lakeside view'}
+          </button>
+        )}
         <ol className="map">
           {stops.map((s, i) => (
             <li key={s.id} className={`${i === here ? 'here' : ''} c-${s.color}`}>
@@ -236,7 +241,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
             {playing ? '❚❚' : '▶'}<span className="auto-label">{playing ? ' Pause' : ' Auto ride'}</span><span className="auto-short">{playing ? '' : ' Auto'}</span>
           </button>
         </div>
-        {!moving && <p className="hint">{overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}
+        {!moving && <p className="hint">{lakeside ? 'Drag to look across the lake' : overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}
       </nav>
 
       <div className={`loading ${ready ? 'done' : ''}`} aria-hidden={ready}>

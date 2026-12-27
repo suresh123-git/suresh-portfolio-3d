@@ -130,3 +130,25 @@ export function addPaneCentres(geometry) {
   for (let i = 0; i < n; i++) boxes.get(find(i)).getCenter(p).toArray(out, i * 3)
   geometry.setAttribute('paneCentre', new THREE.BufferAttribute(out, 3))
 }
+
+// ---- the sky's colours, shared by the sky itself and the water that reflects it
+export const sky = {
+  top: { value: new THREE.Color() },
+  mid: { value: new THREE.Color() },
+  horizon: { value: new THREE.Color() },
+  sunDir: { value: new THREE.Vector3(0, 1, 0) },
+  dusk: { value: 0 },
+}
+// The colour as it should look on screen (after tone mapping), without the sun's disc
+export const SKY_GLSL = `
+uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform float dusk;
+vec3 skyColor(vec3 dir) {
+  float h = pow(clamp(dir.y, 0.0, 1.0), 0.55);
+  vec3 plain = mix(horizon, top, h);
+  vec3 evening = h < 0.45 ? mix(horizon, mid, h / 0.45) : mix(mid, top, (h - 0.45) / 0.55);
+  vec3 col = mix(plain, evening, dusk);
+  float d = max(dot(dir, sunDir), 0.0);
+  float up = smoothstep(-0.02, 0.03, dir.y);
+  col += dusk * up * (vec3(0.5, 0.2, 0.05) * pow(d, 10.0) + vec3(0.6, 0.35, 0.12) * pow(d, 180.0));
+  return min(col, vec3(0.9));
+}`
