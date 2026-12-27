@@ -4,7 +4,8 @@ import City from './scene/City.jsx'
 import Overlay from './ui/Overlay.jsx'
 import { profile, stops } from './data.js'
 import { MODES, TONE } from './scene/daylight.js'
-import { getModel, modelsFor, onProgress, progressOf } from './scene/model.js'
+import { getModel, onProgress, progressOf } from './scene/model.js'
+import { modelsFor } from './scene/files.js'
 import { announceHere, announceNext, chime, setSound, soundOn, startRumble, stopRumble, voiceStations } from './sound.js'
 
 voiceStations(stops.map((s) => s.id))
@@ -60,8 +61,8 @@ export default function App() {
   lakesideRef.current = lakeside
   const [mode, setMode] = useState(savedTheme)
 
-  // The first view needs the train and the station the visit starts at (about 1 MB); the rest of
-  // the city follows in the background once the page is up.
+  // The first view needs the train and the station the visit starts at (about 2.6 MB, already on their
+  // way: see main.jsx); the rest of the city follows in the background once the page is up.
   useEffect(() => {
     const names = ['train', ...modelsFor(stops[start].id)]
     let live = true

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { dispose, grow, lawnMask, leafCards, patchFoliage, random, scatter } from './foliage.js'
+import { dispose, grow, lawnMask, later, leafCards, patchFoliage, random, scatter } from './foliage.js'
 import { getModel, material } from './model.js'
 import { MIRROR_LAYER, rippleTexture } from './water.js'
 
@@ -33,49 +33,56 @@ function crownShape(detail) {
   return out
 }
 
+const place = (m, q, [x, z, s, shade]) => m.compose(new THREE.Vector3(x, 0.2, z), q.setFromAxisAngle(UP, shade * 40), new THREE.Vector3(s, s, s))
+const UP = new THREE.Vector3(0, 1, 0)
+
 // `trees`: [x, z, size, shade 0..1]
 export function ParkTrees({ trees, low }) {
   const parts = useMemo(() => {
-    const crown = crownShape(low ? 1 : 2)
     const trunk = new THREE.CylinderGeometry(0.17, 0.25, 1.8, 8).translate(0, 0.9, 0)
     const crownMat = new THREE.MeshStandardMaterial({ roughness: 0.9 })
     crownMat.name = 'leaf1' // the same dark inside and light through the leaves as the models' crowns
     patchFoliage(crownMat)
-    const crowns = new THREE.InstancedMesh(crown, crownMat, trees.length)
+    const crowns = new THREE.InstancedMesh(crownShape(low ? 1 : 2), crownMat, trees.length)
     const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#6b4a30', roughness: 0.9 }), trees.length)
-    const rnd = random(71)
-    const base = [] // one tree's worth of leaves, used on every tree turned its own way
-    const one = new THREE.Mesh(crown)
-    scatter(one, 13, rnd, () => true, (p, n) => base.push({ p, n }))
-    const spots = []
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
-    const up = new THREE.Vector3(0, 1, 0)
-    trees.forEach(([x, z, s, shade], i) => {
-      m.compose(new THREE.Vector3(x, 0.2, z), q.setFromAxisAngle(up, shade * 40), new THREE.Vector3(s, s, s))
-      const color = COLORS[Math.floor(shade * 3)]
+    trees.forEach((t, i) => {
+      place(m, q, t)
       crowns.setMatrixAt(i, m)
-      crowns.setColorAt(i, color)
+      crowns.setColorAt(i, COLORS[Math.floor(t[3] * 3)])
       trunks.setMatrixAt(i, m)
-      if (!low) for (const o of base) spots.push({ p: o.p.clone().applyMatrix4(m), n: o.n.clone().applyQuaternion(q), size: 0.7 * Math.sqrt(s), color })
     })
-    const leaves = leafCards(spots, 150)
-    for (const o of [crowns, trunks, leaves]) {
+    for (const o of [crowns, trunks]) {
       o.castShadow = o.receiveShadow = true
       o.raycast = () => {}
       o.layers.enable(MIRROR_LAYER)
       o.computeBoundingSphere()
     }
-    return { crowns, trunks, leaves }
+    return [trunks, crowns]
   }, [trees, low])
-  useEffect(() => () => Object.values(parts).forEach(dispose), [parts])
-  return (
-    <>
-      <primitive object={parts.trunks} />
-      <primitive object={parts.crowns} />
-      {!low && <primitive object={parts.leaves} />}
-    </>
-  )
+  useEffect(() => () => parts.forEach(dispose), [parts])
+  return parts.map((o, i) => <primitive key={i} object={o} />)
+}
+
+export function ParkLeaves({ trees }) {
+  const leaves = useMemo(() => {
+    const base = [] // one tree's worth of leaves, used on every tree turned its own way
+    scatter(crownShape(2), new THREE.Matrix4(), 13, random(71), () => true, (p, n) => base.push({ p, n }))
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const spots = []
+    for (const t of trees) {
+      place(m, q, t)
+      const color = COLORS[Math.floor(t[3] * 3)]
+      for (const o of base) spots.push({ p: o.p.clone().applyMatrix4(m), n: o.n.clone().applyQuaternion(q), size: 0.7 * Math.sqrt(t[2]), color })
+    }
+    const mesh = leafCards(spots, 150)
+    mesh.layers.enable(MIRROR_LAYER)
+    return mesh
+  }, [trees])
+  useEffect(() => () => dispose(leaves), [leaves])
+  return <primitive object={leaves} />
 }
 
 const LAKE_RIM = 29.8
@@ -129,14 +136,7 @@ export function StationGrass({ block, here }) {
   const { gl, invalidate } = useThree()
   const [plants, setPlants] = useState(null)
   const [due, setDue] = useState(false)
-  useEffect(() => {
-    if (window.requestIdleCallback) {
-      const id = requestIdleCallback(() => setDue(true), { timeout: 6000 })
-      return () => cancelIdleCallback(id)
-    }
-    const id = setTimeout(() => setDue(true), 1500)
-    return () => clearTimeout(id)
-  }, [])
+  useEffect(() => later(() => setDue(true)), [])
   const group = useRef()
   const at = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera }) => {

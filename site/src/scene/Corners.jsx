@@ -6,7 +6,7 @@ import { getModel, material } from './model.js'
 import { N, R, corner, outward } from './ring.js'
 import { DECK_Y, TRACK_Z } from './layout.js'
 import { Label } from './Kit.jsx'
-import { Lawn, ParkLawn, ParkTrees } from './Nature.jsx'
+import { Lawn, ParkTrees } from './Nature.jsx'
 import { MIRROR_LAYER, makeMirror, waterMaterial } from './water.js'
 
 const STEPS = 20
@@ -159,7 +159,7 @@ export const LAKESIDE = (() => {
   return { x: Math.sin(a), z: Math.cos(a) }
 })()
 
-const TREES = (() => {
+export const TREES = (() => {
   const out = []
   let seed = 11
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -281,19 +281,20 @@ function Lake({ low }) {
   )
 }
 
+export const PARK = R - 22 + 1.5 // the lawn's apothem: it reaches just under the blocks' back edges
+
 export function Park({ onTrophy, low }) {
   // what the lake reflects (small lettering is left out)
   const mirrored = useRef()
   useLayoutEffect(() => {
     mirrored.current.traverse((o) => { if (o.isMesh && o.text === undefined) o.layers.enable(MIRROR_LAYER) })
   }, [])
-  const apothem = R - 22 + 1.5 // reaches just under the blocks' back edges
+  const apothem = PARK
   const radius = apothem / Math.cos(Math.PI / N)
   return (
     <group>
       <Lawn radius={radius} sides={N} />
       <ParkTrees trees={TREES} low={low} />
-      {!low && <ParkLawn apothem={apothem - 2} />}
       <mesh position={[0, -1.1, 0]} rotation={[0, Math.PI / N, 0]}>
         <cylinderGeometry args={[radius, radius, 2.4, N]} />
         <meshStandardMaterial color="#7a4a2a" roughness={0.7} />

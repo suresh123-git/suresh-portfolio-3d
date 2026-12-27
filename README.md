@@ -82,9 +82,14 @@ and headlights by material name for the night scene, and palette merging renames
 Web exports leave out render-only models (the scanned jacaranda trees) and simplify the rest. Each
 station's platform canopy has its own shape and colours (`CANOPIES` in `build_district.py`).
 
-The page loads the train and the station a visit starts at first (about 1 MB), then the neighbouring
+The page loads the train and the station a visit starts at first (about 2.6 MB), then the neighbouring
 stations, then the rest of the loop. Model URLs carry a hash of the models (`vite.config.js`), so a
 new build is never served a stale copy.
+
+To open quickly, `main.jsx` starts those downloads side by side with the 3D code, nothing is drawn while the
+loading screen covers it (`Curtain` in `City.jsx`), and the mountains, mist, grass and leaves are made just
+after the city shows (`Scenery`). `tools/slim_textures.py` keeps the small street props' textures at 256 px;
+the export script runs it.
 
 ## Controls
 

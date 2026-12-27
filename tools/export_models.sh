@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds every web model from the Blender scripts and compresses it into site/public/models.
 #   PY=path/to/python-with-bpy tools/export_models.sh [names...]   (default: all)
+# Needs Pillow for python3 (tools/slim_textures.py).
 # Names: train block01 kit entrance coforge ailab moonlight stack reviews checkout
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,5 +20,6 @@ for n in "${names[@]}"; do
   npx -y @gltf-transform/cli@4 optimize "$OUT/$n.glb" "site/public/models/$n.glb" \
     --compress meshopt --join false --flatten false --instance false --palette false \
     --texture-compress webp --texture-size "${TEX_SIZE:-512}" > /dev/null
+  python3 tools/slim_textures.py "site/public/models/$n.glb"   # small street props: 256 px is plenty
   echo "$n: $(du -k "site/public/models/$n.glb" | cut -f1) KB"
 done

@@ -30,7 +30,8 @@ function puffs() {
   return g
 }
 
-export function Mist({ night }) {
+export function Mist({ night, reduce }) {
+  const here = useRef(reduce ? 1 : 0) // gathers over a second or two when it first appears
   const ref = useRef()
   const geo = useMemo(puffs, [])
   const mat = useMemo(() => new THREE.ShaderMaterial({
@@ -67,8 +68,12 @@ export function Mist({ night }) {
         #include <colorspace_fragment>
       }`,
   }), [])
-  useFrame(() => {
-    mat.uniforms.uAmount.value = mixN(AMOUNT, night.t)
+  useFrame((state, dt) => {
+    if (here.current < 1) {
+      here.current = Math.min(1, here.current + Math.min(dt, 0.1) / 1.5)
+      state.invalidate()
+    }
+    mat.uniforms.uAmount.value = here.current * mixN(AMOUNT, night.t)
     mixC(mat.uniforms.uColor.value, COLOR, night.t)
   })
   return <mesh ref={ref} geometry={geo} material={mat} frustumCulled={false} renderOrder={3} />

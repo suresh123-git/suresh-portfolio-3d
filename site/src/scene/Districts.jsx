@@ -1,12 +1,13 @@
 // One district per station. Every block is modelled in Blender: a shared street kit (base, road, viaduct,
 // station, street furniture) cloned under each district, plus the district's own model with its landmark.
 // The page adds what changes with the data: item banners, photos, labels and the click targets.
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
 import { Base, Box, Label, Platform, Viaduct } from './Kit.jsx'
 import { getModel } from './model.js'
+import { addLeaves, later } from './foliage.js'
 import { photoColors } from './daylight.js'
 import { StationGrass } from './Nature.jsx'
 import { DECK_Y, TRACK_Z, palette } from './layout.js'
@@ -46,7 +47,9 @@ function Hit({ position, size, onClick }) {
   )
 }
 
-function Photo({ url, position, size }) {
+// Photos come in when they are ready; nothing waits for them.
+const Photo = (props) => <Suspense fallback={null}><Picture {...props} /></Suspense>
+function Picture({ url, position, size }) {
   const map = useTexture(url)
   const mat = useMemo(() => {
     map.colorSpace = THREE.SRGBColorSpace
@@ -210,6 +213,7 @@ function Highlight({ stop, index }) {
 }
 
 const overlays = { entrance: Entrance, ailab: AiLab, moonlight: Moonlight, stack: Bazaar, reviews: Park, checkout: Terminus }
+const PHOTOS = ['ailab'] // photos on its boards: not fetched before the station itself
 const withBanners = ['entrance', 'akrivia', 'coforge', 'ailab', 'moonlight']
 
 // Loads one model (once) and gives back its scene, or a clone of it (the kit is shared by every block).
@@ -235,7 +239,7 @@ function useModel(name, load, clone = false) {
 }
 
 // `here`: the train is at (or riding to) this station and the camera is with it
-export function District({ stop, onPick, load, night, active, here, low }) {
+export function District({ stop, onPick, load, night, active, here, low, grown }) {
   const color = palette[stop.color] || palette.sun
   const akrivia = stop.id === 'akrivia'
   const kit = useModel(akrivia ? null : 'kit', load, true)
@@ -243,18 +247,24 @@ export function District({ stop, onPick, load, night, active, here, low }) {
   const O = overlays[stop.id]
   const ready = own && (akrivia || kit)
   const block = useRef()
-  // no leaf cards on slow devices
+  // the trees' leaves, once the city is up (`grown`); none on slow devices
+  const { invalidate } = useThree()
   useEffect(() => {
-    if (!ready) return
-    block.current.traverse((o) => { if (o.name === 'leafCards') o.visible = !low })
-  }, [ready, low])
+    if (!ready || !grown) return
+    if (low) {
+      block.current.traverse((o) => { if (o.name === 'leafCards') o.visible = false })
+      return
+    }
+    const off = [[own, akrivia ? 'block01' : stop.id], [kit, 'kit']].map(([root, key]) => root && later(() => { addLeaves(root, key); invalidate() }))
+    return () => off.forEach((f) => f?.())
+  }, [ready, own, kit, akrivia, stop.id, low, grown, invalidate])
   return (
     <group ref={block}>
       {ready ? (
         <>
           {kit && <primitive object={kit} />}
           <primitive object={own} />
-          {!low && <StationGrass block={block} here={here} />}
+          {!low && grown && <StationGrass block={block} here={here} />}
           <LampPools lamps={[...(kit?.userData.lamps || []), ...(own.userData.lamps || [])]} night={night} />
         </>
       ) : (
@@ -264,7 +274,7 @@ export function District({ stop, onPick, load, night, active, here, low }) {
           <Platform no={stop.no} name={stop.label} color={color} />
         </>
       )}
-      {O && <O stop={stop} onPick={onPick} />}
+      {O && (load || !PHOTOS.includes(stop.id)) && <O stop={stop} onPick={onPick} />}
       {withBanners.includes(stop.id) && <Banners stop={stop} onPick={onPick} />}
       {active != null && <Highlight stop={stop} index={active} />}
     </group>
