@@ -1,5 +1,5 @@
 // Everything around the city: a sky with a horizon, the sea the city stands in, a sandy shore,
-// mountains (Mountains.jsx), a few sailing boats and a lighthouse, and the cars driving round the ring road.
+// a few sailing boats and a lighthouse, and the cars driving round the ring road.
 // Day, sunset and night follow the same clock (`night`, see daylight.js) as the rest of the scene.
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -7,8 +7,6 @@ import * as THREE from 'three'
 import { LOOP, N, outward, trackAt } from './ring.js'
 import { TRACK_Z } from './layout.js'
 import { INVERSE_ACES, SKY_GLSL, colors, fx, mixC, sky } from './daylight.js'
-import { Mist } from './Mist.jsx'
-import { Mountains } from './Mountains.jsx'
 import { MIRROR_LAYER, waterMaterial, waterTime } from './water.js'
 
 const SEA_Y = -1.9
@@ -330,14 +328,12 @@ function Traffic({ night, active, reduce }) {
   )
 }
 
-export default function World({ night, active, reduce, low }) {
+export default function World({ night, active, reduce }) {
   return (
     <>
       <Sky night={night} />
       <Tide active={active} reduce={reduce} />
       <Sea night={night} />
-      {!low && <Mist night={night} />}
-      <Mountains low={low} />
       <Boats active={active} reduce={reduce} />
       <Lighthouse night={night} />
       <Traffic night={night} active={active} reduce={reduce} />

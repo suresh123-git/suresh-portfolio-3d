@@ -4,7 +4,10 @@ import { OrbitControls, Stars } from '@react-three/drei'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { District } from './Districts.jsx'
-import { Corners, LAKESIDE, Park } from './Corners.jsx'
+import { Corners, LAKESIDE, PARK, Park, TREES } from './Corners.jsx'
+import { ParkLawn, ParkLeaves } from './Nature.jsx'
+import { Mist } from './Mist.jsx'
+import { Mountains } from './Mountains.jsx'
 import { MIRROR_LAYER } from './water.js'
 import { leafy } from './foliage.js'
 import World from './World.jsx'
@@ -392,7 +395,14 @@ function Pace({ onSlow, ready }) {
 
 // Before the curtain lifts: once the first models are in the scene, have the GPU prepare every
 // shader they need (in the background where the browser can), so the first frames don't stall.
-function Warmup({ go, onDone }) {
+// Until then nothing is drawn: no one could see it, and on a slow device it would hold the loading back.
+// (A frame callback with a priority takes the drawing over from the canvas; this one doesn't draw.)
+function Curtain() {
+  useFrame(() => {}, 1)
+  return null
+}
+
+function Warmup({ go, onLift, onDone }) {
   const { gl, scene, camera, invalidate } = useThree()
   const done = useRef(false)
   useEffect(() => {
@@ -407,13 +417,55 @@ function Warmup({ go, onDone }) {
       Promise.race([compile.catch(() => {}), cap]).then(() => {
         if (!live) return
         done.current = true
-        invalidate()
-        requestAnimationFrame(() => live && onDone())
+        onLift() // drawing starts, still behind the loading screen; the page shows once a frame is there
+        requestAnimationFrame(() => {
+          invalidate()
+          requestAnimationFrame(() => live && onDone())
+        })
       })
     }))
     return () => { live = false }
-  }, [go, gl, scene, camera, invalidate, onDone])
+  }, [go, gl, scene, camera, invalidate, onLift, onDone])
   return null
+}
+
+// What the city can open without: mountains, mist, the park's grass and every tree's leaves. Made once the
+// page is up, out of sight until the GPU has their shaders, so neither the opening nor the first frames
+// wait for them. Then the leaves grow in.
+function Scenery({ night, low, reduce, grown, onGrown }) {
+  const { gl, scene, camera, invalidate } = useThree()
+  const [made, setMade] = useState(false)
+  const group = useRef()
+  useEffect(() => {
+    const t = setTimeout(() => setMade(true), 250) // after the curtain has begun to lift
+    return () => clearTimeout(t)
+  }, [])
+  useEffect(() => {
+    if (!made || grown) return
+    let live = true
+    const compile = gl.compileAsync ? gl.compileAsync(group.current, camera, scene) : Promise.resolve()
+    compile.catch(() => {}).then(() => { if (live) { onGrown(); invalidate() } })
+    return () => { live = false }
+  }, [made, grown, gl, scene, camera, invalidate, onGrown])
+  useFrame((_, dt) => {
+    const want = grown && !low ? 1 : 0
+    if (leafy.value === want) return
+    leafy.value = low || reduce ? want : Math.min(1, leafy.value + Math.min(dt, 0.1) / 1.2)
+    invalidate()
+  })
+  if (!made) return null
+  return (
+    <group ref={group} visible={grown}>
+      <Mountains low={low} />
+      {!low && (
+        <>
+          <Mist night={night} reduce={reduce} />
+          <ParkLawn apothem={PARK - 2} />
+          <ParkLeaves trees={TREES} />
+        </>
+      )}
+    </group>
+  )
 }
 
 // In the whole-city view each block is one big target: tap it to ride there.
@@ -431,7 +483,10 @@ function PickBlock({ onSelect }) {
 
 export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active }) {
   const [train, setTrain] = useState(null)
-  leafy.value = low ? 0 : 1
+  const [drawn, setDrawn] = useState(false)
+  const lift = useCallback(() => setDrawn(true), [])
+  const [grown, setGrown] = useState(false)
+  const onGrown = useCallback(() => setGrown(true), [])
   const [night] = useState(() => Object.assign(makeClock(mode), { sunDir: new THREE.Vector3(0, 1, 0) }))
   useEffect(() => {
     let live = true
@@ -462,7 +517,8 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       <fog attach="fog" args={['#f1e2c8', 500, 1500]} />
       <Environment />
       <NightCycle mode={mode} night={night} reduce={reduce} onDay={onDay} />
-      <Warmup go={warm && !!train} onDone={onWarm} />
+      <Warmup go={warm && !!train} onLift={lift} onDone={onWarm} />
+      {!drawn && <Curtain />}
       {!low && <Pace onSlow={onSlow} ready={ready} />}
       {evening && <NightSky night={night} count={low ? 1200 : 2500} />}
       <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
@@ -470,16 +526,17 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
-            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} low={low} here={i === here && !overview} active={i === here && !overview ? active : null} />
+            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} low={low} grown={grown} here={i === here && !overview} active={i === here && !overview ? active : null} />
             {overview && !lakeside && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )
       })}
-      <World night={night} active reduce={reduce} low={low} />
+      <World night={night} active reduce={reduce} />
+      {ready && <Scenery night={night} low={low} reduce={reduce} grown={grown} onGrown={onGrown} />}
       <Corners />
       <Park low={low} onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
-      {evening && !low && <Suspense fallback={null}><NightFx night={night} /></Suspense>}
+      {evening && !low && <Suspense fallback={null}><NightFx night={night} on={drawn} /></Suspense>}
     </>
   )
 }

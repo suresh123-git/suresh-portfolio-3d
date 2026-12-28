@@ -4,7 +4,9 @@ import * as THREE from 'three'
 import { sky } from './daylight.js'
 import { waterTime as windTime } from './water.js' // the same clock: it stands still with reduced motion
 
-export const leafy = { value: 1 } // 0 on slow devices: no leaf cards, so the crowns keep their full colour
+// How far the leaves have grown in: 0 while the page opens and on slow devices (the crowns then keep their
+// full colour), 1 when all are there and the crowns are the dark inside of the trees
+export const leafy = { value: 0 }
 
 export function random(seed) {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -117,6 +119,34 @@ function leafMaterial() {
 const Z = new THREE.Vector3(0, 0, 1)
 const centre = new THREE.Vector3()
 const eye = new THREE.Vector3()
+
+// Fewer leaves the further off a tree group is, a little at a time, so nothing pops during a ride. All of
+// them grow in together (`leafy`) once the city is up.
+function thin(mesh, full) {
+  mesh.onBeforeRender = (r, s, camera) => {
+    const d = centre.copy(mesh.boundingSphere.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld))
+    mesh.count = Math.ceil(mesh.userData.leaves * leafy.value * THREE.MathUtils.clamp(1 - ((d - full) / full) * 0.7, 0.3, 1))
+  }
+  mesh.count = 0
+  return mesh
+}
+
+// Work for a quiet moment: one job at a time, so the page stays smooth meanwhile
+const jobs = []
+let busy = false
+function next() {
+  const job = jobs.shift()
+  if (!job) { busy = false; return }
+  const run = () => { job(); setTimeout(next, 16) }
+  if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 400 })
+  else setTimeout(run, 30)
+}
+export function later(job) {
+  jobs.push(job)
+  if (!busy) { busy = true; next() }
+  return () => { const i = jobs.indexOf(job); if (i >= 0) jobs.splice(i, 1) }
+}
+
 // Builds the cards from a list of { p, n, size, color } (color: THREE.Color)
 // `full`: how near the camera has to be for every leaf
 export function leafCards(spots, full = 110) {
@@ -143,29 +173,26 @@ export function leafCards(spots, full = 110) {
   mesh.castShadow = mesh.receiveShadow = true
   mesh.raycast = () => {}
   mesh.name = 'leafCards'
-  // fewer leaves the further off it is; a little at a time, so nothing pops during a ride
-  mesh.onBeforeRender = (r, s, camera) => {
-    const d = centre.copy(mesh.boundingSphere.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld))
-    mesh.count = Math.ceil(spots.length * THREE.MathUtils.clamp(1 - ((d - full) / full) * 0.7, 0.3, 1))
-  }
-  mesh.computeBoundingSphere()
+  mesh.userData.leaves = spots.length
+  mesh.computeBoundingSphere() // before thin(): it only measures the leaves that are drawn
+  thin(mesh, full)
   return mesh
 }
 
-// Picks points spread evenly over a mesh's surface, in the space its matrixWorld leads to
-export function scatter(mesh, perUnit, rnd, keep, add) {
-  const pos = mesh.geometry.attributes.position
-  const nrm = mesh.geometry.attributes.normal
-  const idx = mesh.geometry.index
-  const n3 = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)
+// Picks points spread evenly over a surface, in the space `matrix` leads to
+export function scatter(geometry, matrix, perUnit, rnd, keep, add) {
+  const pos = geometry.attributes.position
+  const nrm = geometry.attributes.normal
+  const idx = geometry.index
+  const n3 = new THREE.Matrix3().getNormalMatrix(matrix)
   const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
   const [ab, ac, na, nb, nc] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3())
   let owed = rnd()
   for (let i = 0; i < idx.count; i += 3) {
     const [i0, i1, i2] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]
-    a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld)
-    b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld)
-    c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld)
+    a.fromBufferAttribute(pos, i0).applyMatrix4(matrix)
+    b.fromBufferAttribute(pos, i1).applyMatrix4(matrix)
+    c.fromBufferAttribute(pos, i2).applyMatrix4(matrix)
     owed += ab.subVectors(b, a).cross(ac.subVectors(c, a)).length() * 0.5 * perUnit
     for (; owed >= 1; owed--) {
       let u = rnd()
@@ -180,21 +207,41 @@ export function scatter(mesh, perUnit, rnd, keep, add) {
   }
 }
 
-// Leaf cards for a whole model from Blender: its trees and hedges
-export function addLeaves(scene) {
-  const spots = []
-  const rnd = random(53)
-  scene.traverse((o) => {
-    if (!o.isMesh || !CROWN.test(o.material.name)) return
-    const hedges = o.material.name === 'leaf3'
-    const color = o.material.color
-    // low greenery is either a hedge (leaf3: small leaves) or a flower bed (left alone)
-    scatter(o, 5.5, rnd, (p) => hedges || p.y > 1.25, (p, n) => spots.push({ p: p.addScaledVector(n, 0.04), n, size: p.y < 1.25 ? 0.42 : 0.72, color }))
-  })
-  if (!spots.length) return
-  const mesh = leafCards(spots)
-  mesh.visible = leafy.value > 0
-  scene.add(mesh)
+// Leaf cards for a whole model from Blender: its trees and hedges. `key`: the model's name; the street kit
+// stands on seven blocks, and its cards are worked out once.
+const cards = new Map()
+export function addLeaves(root, key) {
+  if (root.getObjectByName('leafCards')) return
+  if (!cards.has(key)) {
+    const spots = []
+    const rnd = random(53)
+    root.updateWorldMatrix(true, true)
+    const home = new THREE.Matrix4().copy(root.matrixWorld).invert()
+    const at = new THREE.Matrix4()
+    root.traverse((o) => {
+      if (!o.isMesh || !CROWN.test(o.material.name)) return
+      const hedges = o.material.name === 'leaf3'
+      const color = o.material.color
+      // low greenery is either a hedge (leaf3: small leaves) or a flower bed (left alone)
+      scatter(o.geometry, at.multiplyMatrices(home, o.matrixWorld), 5.5, rnd, (p) => hedges || p.y > 1.25, (p, n) => spots.push({ p: p.addScaledVector(n, 0.04), n, size: p.y < 1.25 ? 0.42 : 0.72, color }))
+    })
+    cards.set(key, spots.length ? leafCards(spots) : null)
+  }
+  const first = cards.get(key)
+  if (!first) return
+  let mesh = first
+  if (first.parent) { // another block already has it: a copy on the same data
+    mesh = new THREE.InstancedMesh(first.geometry, first.material, 0)
+    mesh.instanceMatrix = first.instanceMatrix
+    mesh.instanceColor = first.instanceColor
+    mesh.boundingSphere = first.boundingSphere
+    mesh.userData.leaves = first.userData.leaves
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.raycast = () => {}
+    mesh.name = 'leafCards'
+    thin(mesh, 110)
+  }
+  root.add(mesh)
 }
 
 // ---- grass and flowers: real little blades, no texture

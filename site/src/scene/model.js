@@ -2,18 +2,16 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as THREE from 'three'
 import { addPaneCentres, patchWindows } from './daylight.js'
-import { addLeaves, patchFoliage } from './foliage.js'
+import { patchFoliage } from './foliage.js'
+import { MODEL_EXT, fetchModel } from './files.js'
 
-// Loads a district model once. Models ship as .glb; where a host only serves text (the claude.ai preview),
-// the same bytes ship base64-encoded as .glb.b64.txt.
+// Loads a district model once.
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const cache = new Map()
-const MODEL_EXT = import.meta.env.VITE_MODEL_EXT || '.glb'
 // Sizes and a content hash of the models, worked out at build time (vite.config.js): the hash goes in
 // the URL so a new build is never served a stale cached model, and the sizes drive the progress bar.
-/* global __MODEL_SIZES__, __MODEL_VERSION__ */
+/* global __MODEL_SIZES__ */
 const SIZES = typeof __MODEL_SIZES__ === 'undefined' ? {} : __MODEL_SIZES__
-const VERSION = typeof __MODEL_VERSION__ === 'undefined' ? 'dev' : __MODEL_VERSION__
 
 // ---- download progress, by model name
 const got = new Map()
@@ -32,9 +30,9 @@ export function progressOf(names) {
   return want ? have / want : 0
 }
 
-async function fetchBytes(url, onProgress) {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+async function fetchBytes(name, onProgress) {
+  const res = await fetchModel(name)
+  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`)
   const total = +res.headers.get('Content-Length') || 0
   const reader = res.body.getReader()
   const parts = []
@@ -47,7 +45,7 @@ async function fetchBytes(url, onProgress) {
     onProgress?.(got, total)
   }
   const buf = await new Blob(parts).arrayBuffer()
-  if (!url.endsWith('.txt')) return buf
+  if (MODEL_EXT !== '.txt') return buf
   const bin = atob(new TextDecoder().decode(buf).trim())
   const out = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
@@ -86,9 +84,8 @@ function shareMaterials(scene) {
 // the train (taken out of the Akrivia block: it runs the whole loop) and the street lamp bulbs.
 export function getModel(name) {
   if (!cache.has(name)) {
-    const url = `./models/${name}${MODEL_EXT === '.txt' ? '.glb.b64.txt' : '.glb'}?v=${VERSION}`
     const report = (n) => { got.set(name, n); listeners.forEach((fn) => fn()) }
-    cache.set(name, fetchBytes(url, report).then((buf) => loader.parseAsync(buf, './')).then((gltf) => {
+    cache.set(name, fetchBytes(name, report).then((buf) => loader.parseAsync(buf, './')).then((gltf) => {
       const scene = gltf.scene
       const train = scene.getObjectByName('Train')
       if (train) {
@@ -104,7 +101,6 @@ export function getModel(name) {
       shareMaterials(scene)
       if (train) shareMaterials(train)
       scene.updateMatrixWorld(true)
-      addLeaves(scene)
       const lamps = []
       scene.traverse((o) => {
         if (o.isMesh && o.material.name === 'street_lamp_01_glass') {
@@ -123,6 +119,3 @@ export function getModel(name) {
   }
   return cache.get(name)
 }
-
-// The models a station needs before it can be shown: Akrivia is one model, the others sit on the kit.
-export const modelsFor = (id) => (id === 'akrivia' ? ['block01'] : ['kit', id])
