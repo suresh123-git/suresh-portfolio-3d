@@ -164,10 +164,11 @@ function sailShape() {
 
 function Boats({ active, reduce }) {
   const boats = useMemo(() => [
-    { r: 175, a: 0.4, speed: 0.012, color: '#a8452f' },
-    { r: 230, a: 2.3, speed: -0.009, color: '#1f6b66' },
-    { r: 300, a: 4.1, speed: 0.007, color: '#c99a3a' },
-    { r: 205, a: 5.2, speed: -0.011, color: '#4d4272' },
+    // they sail to and fro over `reach` either side of `a`, clear of the bridges
+    { r: 175, a: 0.3, reach: 0.38, speed: 0.032, color: '#a8452f' },
+    { r: 235, a: 2.36, reach: 0.17, speed: 0.053, color: '#1f6b66' },
+    { r: 270, a: 4.35, reach: 0.3, speed: 0.024, color: '#c99a3a' },
+    { r: 205, a: 5.3, reach: 0.34, speed: 0.032, color: '#4d4272' },
   ], [])
   const refs = useRef([])
   const sail = useMemo(sailShape, [])
@@ -177,9 +178,10 @@ function Boats({ active, reduce }) {
     boats.forEach((b, i) => {
       const o = refs.current[i]
       if (!o) return
-      const a = b.a + t.current * b.speed
+      const a = b.a + b.reach * Math.sin(t.current * b.speed)
+      const way = Math.tanh(Math.cos(t.current * b.speed) * 9) // 1 or -1, coming about slowly at each end
       o.position.set(Math.sin(a) * b.r, SEA_Y, Math.cos(a) * b.r)
-      o.rotation.y = a + (b.speed > 0 ? Math.PI / 2 : -Math.PI / 2)
+      o.rotation.y = a + way * Math.PI / 2
       o.rotation.z = Math.sin(t.current * 1.3 + i) * 0.04
     })
   })

@@ -2,20 +2,20 @@
 # Rebuilds every web model from the Blender scripts and compresses it into site/public/models.
 #   PY=path/to/python-with-bpy tools/export_models.sh [names...]   (default: all)
 # Needs Pillow for python3 (tools/slim_textures.py).
-# Names: train block01 kit entrance coforge ailab moonlight stack reviews checkout akriviacity
-# (akriviacity borrows textures from block01: export it after)
+# Names: train block01 kit entrance coforge ailab moonlight stack reviews checkout,
+# then akriviacity coforgecity ailabcity moonlightcity (they borrow textures from the others: export them after)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PY:-python3}
 OUT=${OUT:-renders/glb}
 mkdir -p "$OUT"
 names=("$@")
-[ ${#names[@]} -eq 0 ] && names=(train block01 kit entrance coforge ailab moonlight stack reviews checkout akriviacity)
+[ ${#names[@]} -eq 0 ] && names=(train block01 kit entrance coforge ailab moonlight stack reviews checkout {akrivia,coforge,ailab,moonlight}city)
 for n in "${names[@]}"; do
   case $n in
     train)   "$PY" blender/build_block.py -- --part train --glb "$OUT/train.glb" ;;
     block01) "$PY" blender/build_block.py -- --part block --glb "$OUT/block01.glb" ;;
-    akriviacity) "$PY" blender/build_city.py -- --glb "$OUT/akriviacity.glb" ;;
+    *city)   "$PY" blender/build_city.py -- --city "${n%city}" --glb "$OUT/$n.glb" ;;
     *)       "$PY" blender/build_district.py -- --district "$n" --glb "$OUT/$n.glb" ;;
   esac
   # --palette false keeps material names: the page shares materials by name and lights them at night

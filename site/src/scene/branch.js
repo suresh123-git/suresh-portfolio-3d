@@ -1,10 +1,11 @@
-// The branch line to Akrivia city: it leaves the loop at the end of the Akrivia block, crosses the water on
-// a bridge and runs straight through the city. Distances are measured along it from the Akrivia platform.
+// The branch lines to the cities: each leaves the loop at the end of its station's block, crosses the water on
+// a bridge and runs straight through its city. Distances are measured along it from the station's platform.
+// All are one shape, worked out here for the Akrivia block and turned by whole blocks for the others.
 import * as THREE from 'three'
 import { BLOCK_W, STATION_DX, TRACK_Z } from './layout.js'
-import { HALF, arcOf, blockFrame, outward, toWorld, trackAt } from './ring.js'
+import { HALF, STEP, arcOf, blockFrame, outward, toWorld, trackAt } from './ring.js'
 
-export const FROM = 2 // the Akrivia block
+export const FROM = 2 // the block the shape is worked out for
 const deg = Math.PI / 180
 const BEND = 26 // how far either side of its corner the curve reaches
 const SHORE = 216 // from the curve's corner to the city's edge
@@ -41,8 +42,20 @@ export const straight = { at: (s) => p2.clone().addScaledVector(e, BRIDGE_LEN * 
 // Where the stops are: 0 is Akrivia itself, then the middle of each city platform
 export const STOPS = [0, ...Array.from({ length: CITY_BLOCKS }, (_, i) => CITY_AT + HALF + STATION_DX + i * BLOCK_W)]
 
-export function branchAt(d) {
-  if (d <= LEAVES) return trackAt(arcOf(FROM) + d)
+export const turnOf = (from) => (from - FROM) * STEP
+function turned(q, a) {
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  return new THREE.Vector2(q.x * c + q.y * s, q.y * c - q.x * s)
+}
+// Point and direction at distance d along the branch from station `from`
+export function branchAt(from, d) {
+  if (d <= LEAVES) return trackAt(arcOf(from) + d)
+  const { p, t } = beyond(d)
+  const a = turnOf(from)
+  return { p: turned(p, a), t: turned(t, a) }
+}
+function beyond(d) {
   if (d >= STRAIGHT) return { p: p2.clone().addScaledVector(e, d - STRAIGHT), t: e.clone() }
   const want = d - LEAVES
   let j = 1
@@ -56,11 +69,12 @@ export const CITY = (() => {
   const o = c.clone().addScaledVector(e, SHORE + HALF).addScaledVector(side, -TRACK_Z)
   return { x: o.x, z: o.y, turn: Math.atan2(-e.y, e.x) }
 })()
-export const cityToWorld = (x, z) => new THREE.Vector2(CITY.x + e.x * x + side.x * z, CITY.z + e.y * x + side.y * z)
-// is this spot inside the ground the city needs?
-export function inCity(x, z) {
-  const dx = x - CITY.x
-  const dz = z - CITY.z
+export const cityToWorld = (from, x, z) => turned(new THREE.Vector2(CITY.x + e.x * x + side.x * z, CITY.z + e.y * x + side.y * z), turnOf(from))
+// is this spot inside the ground the city of station `from` needs?
+export function inCity(from, x, z) {
+  const q = turned(new THREE.Vector2(x, z), -turnOf(from))
+  const dx = q.x - CITY.x
+  const dz = q.y - CITY.z
   const u = dx * e.x + dz * e.y
   const v = dx * side.x + dz * side.y
   return u > -60 && u < 200 && v > -72 && v < 88

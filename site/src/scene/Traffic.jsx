@@ -62,7 +62,8 @@ const KINDS = {
   },
 }
 
-export function Traffic({ night, active, reduce }) {
+// `street` ({ len, at }): a straight stretch instead of the ring; cars come and go at its ends
+export function Traffic({ night, active, reduce, street }) {
   const { fleet, meshes, glow, geos, mats } = useMemo(() => {
     const paint = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.45, envMapIntensity: 1.3 })
     const glass = new THREE.MeshStandardMaterial({ color: '#0c1116', roughness: 0.06, metalness: 0.1, envMapIntensity: 1.6 })
@@ -70,12 +71,14 @@ export function Traffic({ night, active, reduce }) {
     const front = new THREE.MeshStandardMaterial({ color: '#e8ecf2', emissive: new THREE.Color('#fff0d8'), emissiveIntensity: 0, roughness: 0.2 })
     const rear = new THREE.MeshStandardMaterial({ color: '#7d1a14', emissive: new THREE.Color('#ff2212'), emissiveIntensity: 0, roughness: 0.3 })
     const names = Object.keys(KINDS)
+    const many = (k) => (street ? Math.max(1, Math.round(KINDS[k].n * 0.34)) : KINDS[k].n)
+    const length = street ? street.len : LOOP
     // deal the kinds out evenly along both lanes, at slightly uneven distances
-    const order = names.flatMap((k) => Array.from({ length: KINDS[k].n }, (_, i) => ({ kind: k, i, key: (i + 0.5) / KINDS[k].n + names.indexOf(k) * 0.013 }))).sort((a, b) => a.key - b.key)
+    const order = names.flatMap((k) => Array.from({ length: many(k) }, (_, i) => ({ kind: k, i, key: (i + 0.5) / many(k) + names.indexOf(k) * 0.013 }))).sort((a, b) => a.key - b.key)
     const fleet = order.map((c, j) => {
       const lane = LANES[j % 2]
       const row = Math.floor(j / 2)
-      return { ...c, lane, s: (row + (j % 2) * 0.5 + Math.sin(j * 7.1) * 0.22) * (LOOP / Math.ceil(order.length / 2)), speed: 7 }
+      return { ...c, lane, s: (row + (j % 2) * 0.5 + Math.sin(j * 7.1) * 0.22) * (length / Math.ceil(order.length / 2)), speed: 7 }
     })
     const c = new THREE.Color()
     const meshes = []
@@ -86,7 +89,7 @@ export function Traffic({ night, active, reduce }) {
       const paintOf = [K.body(), K.cap()].map((g) => (g.index ? g.toNonIndexed() : g))
       const parts = [[mergeGeometries(paintOf), paint, true], [K.roof(), glass, true], [K.wheel(), tyre, false], [lamp(K.front, 0.22), front, false], [lamp(K.rear, 0.2), rear, false]]
       const own = parts.map(([g, m, shadow]) => {
-        const o = new THREE.InstancedMesh(g, m, K.n)
+        const o = new THREE.InstancedMesh(g, m, many(k))
         o.castShadow = shadow
         o.receiveShadow = shadow
         o.frustumCulled = false
@@ -94,15 +97,15 @@ export function Traffic({ night, active, reduce }) {
         geos.push(g)
         return o
       })
-      for (let i = 0; i < K.n; i++) own[0].setColorAt(i, c.set(K.colors[i % K.colors.length]))
+      for (let i = 0; i < many(k); i++) own[0].setColorAt(i, c.set(K.colors[i % K.colors.length]))
       meshes.push(...own.map((o) => Object.assign(o, { userData: { kind: k } })))
     }
     return { fleet, meshes, geos, glow: { front, rear }, mats: [paint, glass, tyre, front, rear] }
-  }, [])
+  }, [street])
   useEffect(() => () => { geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); meshes.forEach((m) => m.dispose()) }, [geos, mats, meshes])
   const placed = useRef(false)
   const seen = useRef(-1)
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), up: new THREE.Vector3(0, 1, 0) }), [])
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), size: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), [])
   useFrame((state, dt) => {
     const f = night.glow
     if (f !== seen.current) {
@@ -113,14 +116,15 @@ export function Traffic({ night, active, reduce }) {
     const moving = active && !reduce
     if (!moving && placed.current) return
     const step = moving ? Math.min(dt, 0.1) : 0
-    const { m, q, v, one, up } = tmp
+    const { m, q, v, one, up, size } = tmp
     for (const car of fleet) {
       car.s += car.speed * car.lane.dir * step
-      const { p, t } = trackAt(car.s)
+      if (street) car.s = ((car.s % street.len) + street.len) % street.len
+      const { p, t } = street ? street.at(car.s) : trackAt(car.s)
       const n = outward(t)
       v.set(p.x + n.x * car.lane.off, 0.42, p.y + n.y * car.lane.off)
       q.setFromAxisAngle(up, Math.atan2(-t.y, t.x) + (car.lane.dir < 0 ? Math.PI : 0))
-      m.compose(v, q, one)
+      m.compose(v, q, street ? size.setScalar(Math.min(1, Math.max(0.001, Math.min(car.s, street.len - car.s) / 5))) : one)
       for (const o of meshes) if (o.userData.kind === car.kind) o.setMatrixAt(car.i, m)
     }
     for (const o of meshes) o.instanceMatrix.needsUpdate = true

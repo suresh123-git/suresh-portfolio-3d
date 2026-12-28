@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { INVERSE_ACES, SKY_GLSL, glow, sky } from './daylight.js'
 import { random } from './foliage.js'
-import { inCity } from './branch.js'
+import { CITY, cityToWorld, inCity, turnOf } from './branch.js'
 
 const SEA_Y = -1.9
 const TURN = Math.PI * 2
@@ -61,8 +61,9 @@ float h21(vec2 p) { return fract(sin(dot(mod(p, 311.0), vec2(127.1, 311.7))) * 4
   return m
 }
 
-// `cityUp`: Akrivia city stands; the towers that hold its place till then make way
-export function Skyline({ low, cityUp }) {
+// `cities`: the stations (block numbers) with a city; where one is in `shown`, the plain towers that hold its
+// place make way for it
+export function Skyline({ low, cities, shown }) {
   const { towers, holding, land, mats, geos } = useMemo(() => {
     const rnd = random(23)
     const list = []
@@ -103,9 +104,18 @@ export function Skyline({ low, cityUp }) {
       mesh.computeBoundingSphere()
       return mesh
     }
-    const within = ([a, r]) => inCity(Math.sin(a) * r, Math.cos(a) * r)
+    const within = ([a, r]) => cities.some((f) => inCity(f, Math.sin(a) * r, Math.cos(a) * r))
     const towers = place(list.filter((x) => !within(x)))
-    const holding = place(list.filter(within))
+    const holding = cities.map((f) => {
+      const own = []
+      const put = (x, z, w, h, d, tint = tints[Math.floor(rnd() * tints.length)]) => {
+        const q = cityToWorld(f, x, z)
+        own.push([Math.atan2(q.x, q.y), q.length(), w, h, d, turnOf(f) + CITY.turn, tint])
+      }
+      put(68, -14, 206, 1.4, 84, new THREE.Color('#23262a')) // its ground
+      for (let x = -32; x < 172; x += 13) for (const z of [18, 2, -14, -30, -46]) put(x + rnd() * 5, z - rnd() * 5, 8 + rnd() * 4, (z > 0 ? 6 : 12) + rnd() * (z > 0 ? 12 : 28), 8 + rnd() * 3)
+      return place(own)
+    })
     // the ground they stand on: low quays, open where the water runs through
     const pos = []
     const idx = []
@@ -123,9 +133,9 @@ export function Skyline({ low, cityUp }) {
     g.computeVertexNormals()
     const ground = new THREE.MeshStandardMaterial({ color: '#3a3d3b', roughness: 1, side: THREE.DoubleSide })
     const land = new THREE.Mesh(g, ground)
-    for (const o of [towers, holding, land]) o.raycast = () => {}
+    for (const o of [towers, ...holding, land]) o.raycast = () => {}
     return { towers, holding, land, mats: [mat, ground], geos: [geo, g] }
-  }, [low])
-  useEffect(() => () => { mats.forEach((x) => x.dispose()); geos.forEach((x) => x.dispose()); towers.dispose(); holding.dispose() }, [mats, geos, towers, holding])
-  return <><primitive object={towers} /><primitive object={holding} visible={!cityUp} /><primitive object={land} /></>
+  }, [low, cities])
+  useEffect(() => () => { mats.forEach((x) => x.dispose()); geos.forEach((x) => x.dispose()); towers.dispose(); holding.forEach((x) => x.dispose()) }, [mats, geos, towers, holding])
+  return <><primitive object={towers} />{holding.map((h, i) => <primitive key={i} object={h} visible={!shown.includes(cities[i])} />)}<primitive object={land} /></>
 }

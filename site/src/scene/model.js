@@ -99,10 +99,12 @@ function shareMaterials(scene) {
 
 // Loads, shares materials, and notes what the page needs from the model:
 // the train (taken out of the Akrivia block: it runs the whole loop) and the street lamp bulbs.
-export function getModel(name) {
+// `after`: models that must be ready before this one is unpacked, because it borrows their materials. It is
+// downloaded alongside them.
+export function getModel(name, after = []) {
   if (!cache.has(name)) {
     const report = (n) => { got.set(name, n); listeners.forEach((fn) => fn()) }
-    cache.set(name, fetchBytes(name, report).then((buf) => loader.parseAsync(buf, './')).then((gltf) => {
+    cache.set(name, Promise.all([fetchBytes(name, report), ...after.map((n) => getModel(n))]).then(([buf]) => loader.parseAsync(buf, './')).then((gltf) => {
       const scene = gltf.scene
       const train = scene.getObjectByName('Train')
       if (train) {

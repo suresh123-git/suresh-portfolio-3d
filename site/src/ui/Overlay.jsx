@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { akriviaCity, build, profile, stops as stations } from '../data.js'
+import { build, cities, cityOf, cityStop, firstStop, profile } from '../data.js'
 import Story, { Flow } from './Story.jsx'
 
 /* global __BUILD_DATE__ */
@@ -104,38 +104,61 @@ function Items({ stop, picked, setPicked, onFocusItem }) {
   )
 }
 
-// The way to Akrivia city, on the station's card
-function CityLink({ openCity, state, loaded }) {
-  const busy = state === 'loading'
+// The way to the station's city, on its card
+function CityLink({ city, visit, busy, failed, loaded }) {
   return (
     <div className="city-link">
-      <button className="btn" onClick={() => openCity(1)} aria-disabled={busy}>
-        {busy ? `Opening the line… ${Math.round(loaded * 100)}%` : state === 'failed' ? 'Try the city again' : 'Explore this city →'}
+      <button className="btn" onClick={() => visit(city)} aria-disabled={busy}>
+        {busy ? (loaded < 1 ? `Opening the line… ${Math.round(loaded * 100)}%` : 'Getting the city ready…') : failed ? 'Try the city again' : 'Explore this city →'}
       </button>
-      <p className="small" role="status">{state === 'failed' ? 'The city didn’t arrive. Check your connection and try again.' : 'Optional: cross the bridge for the Kafka story in three stops.'}</p>
+      <p className="small" role="status">{failed ? 'The city didn’t arrive. Check your connection and try again.' : `Optional: cross the bridge for ${city.about} in three stops.`}</p>
     </div>
   )
 }
 
-// One stop of the city: a part of the case study, in words
-function CityPanel({ n, onHide, openCity, leave }) {
-  const [open, setOpen] = useState(false)
-  const stop = akriviaCity.stops[n - 1]
-  const home = stations.find((s) => s.id === akriviaCity.from)
-  const story = home.items.find((it) => it.story).story
-  const next = akriviaCity.stops[n]
+function Photos({ photos }) {
   return (
-    <article id="card" tabIndex={-1} className={`panel c-${home.color} ${open ? 'open' : ''}`} aria-live="polite">
+    <div className="photos">
+      {photos.map((p) => (
+        <figure key={p.src}>
+          <img src={p.src} alt={p.caption} loading="lazy" />
+          <figcaption>{p.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+function Install({ text }) {
+  return (
+    <div className="code">
+      <pre>{text}</pre>
+      <Copy text={text} />
+    </div>
+  )
+}
+
+// One stop of a city: a part of its story, in words
+function CityPanel({ n, color, onHide, openCity, leave }) {
+  const [open, setOpen] = useState(false)
+  const city = cityOf(n)
+  const stop = cityStop(n)
+  const k = city.stops.indexOf(stop)
+  const next = city.stops[k + 1]
+  return (
+    <article id="card" tabIndex={-1} className={`panel c-${color} ${open ? 'open' : ''}`} aria-live="polite">
       <button className="hide" onClick={onHide} aria-label="Hide the card" title="Hide card">›</button>
-      <p className="kicker">{akriviaCity.label} · Stop {n} of {akriviaCity.stops.length}</p>
+      <p className="kicker">{city.label} · Stop {k + 1} of {city.stops.length}</p>
       <h1>{stop.title}</h1>
       <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'Details'}</button>
       <div className="rest">
-        {stop.part === 'problem' && story.problem.map((t) => <p key={t}>{t}</p>)}
-        {stop.part === 'design' && <><Flow flow={story.flow} /><ul className="design">{story.design.map((t) => <li key={t}>{t}</li>)}</ul></>}
-        {stop.part === 'result' && (
-          <dl className="results">{story.result.map(([k, v]) => <div key={v}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        )}
+        {stop.text?.map((t) => <p key={t}>{t}</p>)}
+        {stop.flow && <Flow flow={stop.flow} />}
+        {stop.list && <ul className="design">{stop.list.map((t) => <li key={t}>{t}</li>)}</ul>}
+        {stop.result && <dl className="results">{stop.result.map(([k, v]) => <div key={v}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        {stop.photos && <Photos photos={stop.photos} />}
+        {stop.link && <p><a className="btn" href={stop.link.href} target="_blank" rel="noreferrer">{stop.link.label}</a></p>}
+        {stop.install && <Install text={stop.install} />}
       </div>
       <p className="city-next">
         {next && <button className="btn" onClick={() => openCity(n + 1)}>Next: {next.title} →</button>}
@@ -158,27 +181,13 @@ function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem, cityLink
       <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'Details'}</button>
       <div className="rest">
       <p>{stop.summary}</p>
-      {stop.photos && (
-        <div className="photos">
-          {stop.photos.map((p) => (
-            <figure key={p.src}>
-              <img src={p.src} alt={p.caption} loading="lazy" />
-              <figcaption>{p.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
+      {stop.photos && <Photos photos={stop.photos} />}
       {(stop.id === 'entrance' || stop.checkout) && <Hiring />}
       <Items stop={stop} picked={picked} setPicked={setPicked} onFocusItem={onFocusItem} />
       {stop.link && (
         <p><a className="btn" href={stop.link.href} target="_blank" rel="noreferrer">{stop.link.label}</a></p>
       )}
-      {stop.install && (
-        <div className="code">
-          <pre>{stop.install}</pre>
-          <Copy text={stop.install} />
-        </div>
-      )}
+      {stop.install && <Install text={stop.install} />}
       {stop.checkout && <Contact restart={restart} />}
       {stop.id === 'entrance' && <p className="small">Prefer to read? Open the <a href={profile.portfolio} target="_blank" rel="noreferrer">classic site</a>, or <a href={profile.store} target="_blank" rel="noreferrer">walk the same career through a 3D supermarket</a>.</p>}
       {stop.id === 'entrance' && (
@@ -211,12 +220,14 @@ const NEXT_MODE = [
   { icon: '☀', label: 'Day' },
 ]
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem, city, openCity, cityState, cityLoaded }) {
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem, city, openCity, visit, cityBusy, cityFailed, cityLoaded }) {
   const inCity = city > 0
-  const stop = inCity ? { ...akriviaCity.stops[city - 1], color: stops[here].color } : stops[here]
-  const next = inCity ? akriviaCity.stops[city] || stops[here] : stops[(here + 1) % stops.length]
-  const line = inCity ? akriviaCity.stops : stops // the stops on the map
-  const now = inCity ? city - 1 : here
+  const town = cityOf(city)
+  const line = inCity ? town.stops : stops // the stops on the map
+  const now = inCity ? line.indexOf(cityStop(city)) : here
+  const stop = inCity ? { ...line[now], color: stops[here].color } : stops[here]
+  const next = inCity ? line[now + 1] || stops[here] : stops[(here + 1) % stops.length]
+  const way = !inCity && cities.find((c) => c.from === stop.id) // this station's city, if it has one
   const leave = () => go(here) // home over the bridge
   const moving = at === null
   return (
@@ -240,9 +251,9 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         </nav>
       </header>
 
-      {!moving && !overview && cardOpen && inCity && <CityPanel key={stop.id} n={city} onHide={() => setCardOpen(false)} openCity={openCity} leave={leave} />}
+      {!moving && !overview && cardOpen && inCity && <CityPanel key={stop.id} n={city} color={stop.color} onHide={() => setCardOpen(false)} openCity={openCity} leave={leave} />}
       {!moving && !overview && cardOpen && !inCity && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} restart={restart} onFocusItem={onFocusItem}
-        cityLink={stop.id === akriviaCity.from && <CityLink openCity={openCity} state={cityState} loaded={cityLoaded} />} />}
+        cityLink={way && <CityLink city={way} visit={visit} busy={cityBusy === way.from} failed={cityFailed === way.from} loaded={cityLoaded} />} />}
       {!moving && !overview && !cardOpen && (
         <button className={`tab c-${stop.color}`} onClick={() => setCardOpen(true)}>
           <span>‹</span> {stop.no} · {stop.label}
@@ -256,17 +267,17 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
             {lakeside ? 'Back to the whole city' : 'Lakeside view'}
           </button>
         )}
-        {overview && ready && !lakeside && (
-          <button className="pill lakeside" onClick={() => openCity(city || 1)}>{akriviaCity.label} →</button>
-        )}
+        {overview && ready && !lakeside && cities.map((c) => (
+          <button key={c.from} className="pill lakeside" onClick={() => visit(c)}>{c.label} →</button>
+        ))}
         </div>
         <ol className="map">
           {inCity && (
-            <li className="c-teal"><button onClick={leave} title="Back to the island" aria-label="Back to the island"><i /><span>Island</span></button></li>
+            <li className={`c-${stop.color}`}><button onClick={leave} title="Back to the island" aria-label="Back to the island"><i /><span>Island</span></button></li>
           )}
           {line.map((s, i) => (
             <li key={s.id} className={`${i === now ? 'here' : ''} c-${s.color || stop.color}`}>
-              <button onClick={() => (inCity ? openCity(i + 1) : go(i))} aria-current={i === now ? 'location' : undefined} title={`${s.no} · ${s.label}`} aria-label={`${s.no} · ${s.label}`}>
+              <button onClick={() => (inCity ? openCity(firstStop(town) + i) : go(i))} aria-current={i === now ? 'location' : undefined} title={`${s.no} · ${s.label}`} aria-label={`${s.no} · ${s.label}`}>
                 <i />
                 <span>{s.label}</span>
               </button>

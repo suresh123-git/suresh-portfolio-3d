@@ -1,13 +1,16 @@
-// Akrivia city and the bridge to it. The bridge is made here from the loop's own materials and always there;
-// the city is a model of its own (blender/build_city.py) that is fetched only when someone asks to go.
+// The cities across the water and the bridges to them. The bridges are made here from the loop's own materials
+// and always there; each city is a model of its own (blender/build_city.py) that is fetched only when someone
+// asks to go, and shown only while the train is there: until then plain towers hold its place (Skyline.jsx).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { BLOCK_W, DECK_Y, TRACK_Z } from './layout.js'
+import { BLOCK_W, DECK_Y, TRACK_Z, palette } from './layout.js'
 import { outward } from './ring.js'
-import { BRIDGE_LEN, CITY, CITY_BLOCKS, bend, straight } from './branch.js'
+import { BRIDGE_LEN, CITY, CITY_BLOCKS, bend, cityToWorld, straight, turnOf } from './branch.js'
+import { PLANS } from './cityPlans.js'
+import { Traffic } from './Traffic.jsx'
 import { band, rect, sweep, useSharedMaterials } from './Corners.jsx'
 import { Label } from './Kit.jsx'
 import { LampPools } from './Districts.jsx'
@@ -16,9 +19,9 @@ import { addLeaves } from './foliage.js'
 import { getModel } from './model.js'
 
 const RAIL = DECK_Y + 0.95
-const SEA_BED = -8
 
-export function Bridge() {
+// `from`: the stations (block numbers) that have a city
+export function Bridges({ from }) {
   const mats = useSharedMaterials()
   const parts = useMemo(() => {
     const by = {}
@@ -88,96 +91,76 @@ export function Bridge() {
   }, [])
   useEffect(() => () => parts.forEach(([, g]) => g.dispose()), [parts])
   if (!mats) return null
-  return parts.map(([m, g]) => <mesh key={m} geometry={g} material={mats[m]} castShadow receiveShadow raycast={() => {}} />)
+  return from.map((f) => (
+    <group key={f} rotation={[0, turnOf(f), 0]}>
+      {parts.map(([m, g]) => <mesh key={m} geometry={g} material={mats[m]} castShadow receiveShadow raycast={() => {}} />)}
+    </group>
+  ))
 }
 
-// ---- the city itself
+// ---- the cities themselves
 
-// The three lanes and the pipes to and from them, in the hub block's frame (as in blender/build_city.py,
-// whose y is minus our z). Events run in from the producers, along a lane in order, and out to the consumers.
-const v = (x, y, z) => new THREE.Vector3(x, z, -y)
-const ROUTES = [
-  [v(-23, 20, 13.6), v(-17, 21, 13.6), v(9, 21, 13.6), v(14, 19, 13.6)],
-  [v(-23.5, 30, 17.4), v(-20, 24, 17.4), v(-17, 21, 17.4), v(9, 21, 17.4), v(13, 23, 17.4), v(17.5, 28, 17.4)],
-  [v(-23.5, 30, 21.2), v(-20, 24, 21.2), v(-17, 21, 21.2), v(9, 21, 21.2), v(12, 25, 21.2), v(22, 38, 21.2)],
-]
-const LANE_COLORS = ['#ff9d2e', '#16c4b0', '#4c93ff']
-const EACH = 16 // events on a lane
-
-function Events({ moving }) {
+// Things running through a city's glass tubes: events, sheets of paper, medicine
+function Flow({ flow, moving }) {
   const ref = useRef()
   const clock = useRef(0)
+  const { each, routes, colors, size, lane, speed, block } = flow
   const { paths, geo, mat } = useMemo(() => ({
-    paths: ROUTES.map((pts) => {
+    paths: routes.map((r) => {
+      const pts = r.map((q) => new THREE.Vector3(...q))
       const at = [0]
       for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + pts[i].distanceTo(pts[i - 1]))
       return { pts, at, len: at[at.length - 1] }
     }),
     geo: new THREE.BoxGeometry(1, 1, 1),
     mat: new THREE.MeshBasicMaterial({ toneMapped: false }),
-  }), [])
+  }), [routes])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
   const placed = useRef(false)
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), x: new THREE.Vector3(1, 0, 0) }), [])
   useEffect(() => {
     const c = new THREE.Color()
-    for (let i = 0; i < EACH * 3; i++) ref.current.setColorAt(i, c.set(LANE_COLORS[Math.floor(i / EACH)]))
+    for (let i = 0; i < each * routes.length; i++) ref.current.setColorAt(i, c.set(colors[Math.floor(i / each)]))
     ref.current.instanceColor.needsUpdate = true
-  }, [])
+  }, [each, routes, colors])
   useFrame((state, dt) => {
     if (!moving && placed.current) return
     placed.current = true
     if (moving) clock.current += Math.min(dt, 0.1)
     const { m, q, p, d, s, x } = tmp
     paths.forEach((path, l) => {
-      for (let i = 0; i < EACH; i++) {
-        const run = ((clock.current * (3.1 + l * 0.5)) + (i / EACH) * path.len) % path.len
+      for (let i = 0; i < each; i++) {
+        const run = ((clock.current * (speed + l * 0.4)) + (i / each) * path.len) % path.len
         let j = 1
         while (path.at[j] < run) j++
         const [a, b] = [path.pts[j - 1], path.pts[j]]
         d.copy(b).sub(a)
         p.copy(a).addScaledVector(d, (run - path.at[j - 1]) / (path.at[j] - path.at[j - 1]))
         q.setFromUnitVectors(x, d.normalize())
-        const lane = p.x > -17 && p.x < 9 // on the lane an event is a block of the log; in a pipe, a pulse
-        if (lane) s.set(1.5, 1.2, 0.9)
-        else s.set(1.1, 0.42, 0.42)
-        ref.current.setMatrixAt(l * EACH + i, m.compose(p, q, s))
+        s.set(...(lane && p.x > lane[0] && p.x < lane[1] ? lane[2] : size))
+        ref.current.setMatrixAt(l * each + i, m.compose(p, q, s))
       }
     })
     ref.current.instanceMatrix.needsUpdate = true
     if (moving) state.invalidate()
   })
-  return <instancedMesh ref={ref} args={[geo, mat, EACH * 3]} frustumCulled={false} raycast={() => {}} />
+  return <instancedMesh ref={ref} position={[block * BLOCK_W, 0, 0]} args={[geo, mat, each * routes.length]} frustumCulled={false} raycast={() => {}} />
 }
 
-// screens: block, x, y, z (the front of the housing), width, height and what they say
-const SCREENS = [
-  [0, -4, 21.5, -17.1, 14, 6, 'One deploy for everything', 'Express.js monolith', 'Every release shipped the whole platform', '#ff8a6b'],
-  [1, -4, 26.2, -19, 17, 3.8, 'Partitioned · durable · replayable', 'Kafka topics', '', '#5fdccd'],
-  [1, -26.5, 12.4, -15.9, 6.4, 2.2, 'Producer', 'Biometric devices', '', '#ffffff'],
-  [1, -27.5, 23.2, -27.4, 7.2, 2.4, 'Producer', 'Microservices', '', '#ffffff'],
-  [1, 17.5, 11.6, -14.9, 6.4, 2.2, 'Consumer', 'Scheduling', '', '#ffffff'],
-  [1, 21, 19, -24.9, 6.4, 2.2, 'Consumer', 'Other services', '', '#ffffff'],
-  [1, 26, 24.8, -35.4, 7.2, 2.4, 'Consumer', 'New: replays all', '', '#ffffff'],
-  [2, -19, 18.8, -15.28, 9.4, 5.4, 'deployment time', '-40%', 'after the move to microservices', '#ffcb66'],
-  [2, -7.5, 25.8, -19.28, 9.4, 5.4, 'transactions a day', '100K+', 'synced through events', '#ffcb66'],
-  [2, 4, 20.8, -15.28, 9.4, 5.4, 'of scheduling workflows', '95%', 'automated', '#ffcb66'],
-  [2, 15.5, 27.8, -19.28, 9.4, 5.4, 'API responses', '<200 ms', 'indexes and Redis caching', '#ffcb66'],
-]
-
-// `stop`: the city stop the train is at or riding to (0: none). Says when it is on the GPU and ready to visit.
-export function AkriviaCity({ stop, night, low, reduce, onReady }) {
+// `id`, `from`: the city's station. `shown`: the train is there, or on the way there or back. Says when the city
+// is on the GPU and ready to visit.
+export function CityScene({ id, from, shown, night, low, reduce, onReady }) {
   const { gl, scene, camera, invalidate } = useThree()
   const [parts, setParts] = useState(null)
-  const [shown, setShown] = useState(false)
+  const [made, setMade] = useState(false)
   const group = useRef()
   useEffect(() => {
     let live = true
-    Promise.all([getModel('kit'), getModel('akriviacity')]).then(([kit, own]) => {
+    Promise.all([getModel('kit'), getModel(`${id}city`)]).then(([kit, own]) => {
       if (live) setParts({ kits: Array.from({ length: CITY_BLOCKS }, () => kit.clone(true)), lamps: kit.userData.lamps, own })
     }, () => {}) // the page has asked for the same files and says so if they fail
     return () => { live = false }
-  }, [])
+  }, [id])
   useEffect(() => {
     if (!parts) return
     let live = true
@@ -185,24 +168,27 @@ export function AkriviaCity({ stop, night, low, reduce, onReady }) {
     const cap = new Promise((r) => setTimeout(r, 2500))
     Promise.race([compile.catch(() => {}), cap]).then(() => {
       if (!live) return
-      setShown(true)
-      onReady()
+      setMade(true)
+      onReady(id)
       invalidate()
     })
     return () => { live = false }
-  }, [parts, gl, scene, camera, invalidate, onReady])
+  }, [parts, gl, scene, camera, invalidate, onReady, id])
   useEffect(() => {
-    if (!shown || low) return
+    if (!made || low) return
     parts.kits.forEach((k) => addLeaves(k, 'kit'))
-    addLeaves(parts.own, 'akriviacity')
+    addLeaves(parts.own, `${id}city`)
     invalidate()
-  }, [shown, low, parts, invalidate])
+  }, [made, low, parts, id, invalidate])
   useEffect(() => {
     group.current?.traverse((o) => { if (o.name === 'leafCards') o.visible = !low })
-  }, [low, shown])
+  }, [low, made])
   if (!parts) return null
+  const plan = PLANS[id]
+  const live = shown && made
   return (
-    <group ref={group} visible={shown} position={[CITY.x, 0, CITY.z]} rotation={[0, CITY.turn, 0]}>
+    <group rotation={[0, turnOf(from), 0]}>
+    <group ref={group} visible={live} position={[CITY.x, 0, CITY.z]} rotation={[0, CITY.turn, 0]}>
       <primitive object={parts.own} />
       {parts.kits.map((k, i) => (
         <group key={i} position={[i * BLOCK_W, 0, 0]}>
@@ -210,14 +196,27 @@ export function AkriviaCity({ stop, night, low, reduce, onReady }) {
           <LampPools lamps={parts.lamps} night={night} />
         </group>
       ))}
-      {SCREENS.map(([b, x, y, z, w, h, ...say], i) => <Screen key={i} position={[b * BLOCK_W + x, y, z]} w={w} h={h} say={say} />)}
-      <group position={[BLOCK_W, 0, 0]}><Events moving={stop > 0 && !reduce} /></group>
+      {plan.screens.map(([b, x, y, z, w, h, ...say], i) => <Screen key={i} position={[b * BLOCK_W + x, y, z]} w={w} h={h} say={say} />)}
+      {live && plan.flows.map((f, i) => <Flow key={i} flow={f} moving={!reduce} />)}
+    </group>
     </group>
   )
 }
 
+function streetOf(from) {
+  const a = cityToWorld(from, -BLOCK_W / 2, TRACK_Z)
+  const t = cityToWorld(from, BLOCK_W / 2, TRACK_Z).sub(a).normalize()
+  return { len: BLOCK_W * CITY_BLOCKS, at: (s) => ({ p: a.clone().addScaledVector(t, s), t }) }
+}
+
+// The city's traffic stands outside its turned group: the street is given in the world's own coordinates
+export const CityTraffic = ({ from, night, reduce }) => {
+  const street = useMemo(() => streetOf(from), [from])
+  return <Traffic night={night} active reduce={reduce} street={street} />
+}
+
 // In the whole-city view: a name over the city, and a tap to go there
-export function CitySign({ onSelect }) {
+export function CitySign({ from, label, color, onSelect }) {
   const hand = {
     onClick: (e) => { e.stopPropagation(); if (e.delta < 8) onSelect() },
     onPointerOver: (e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' },
@@ -225,6 +224,7 @@ export function CitySign({ onSelect }) {
   }
   useEffect(() => () => { document.body.style.cursor = '' }, [])
   return (
+    <group rotation={[0, turnOf(from), 0]}>
     <group position={[CITY.x, 0, CITY.z]} rotation={[0, CITY.turn, 0]}>
       <mesh position={[BLOCK_W, 22, -8]} {...hand}>
         <boxGeometry args={[BLOCK_W * 3, 46, 80]} />
@@ -235,8 +235,10 @@ export function CitySign({ onSelect }) {
           <planeGeometry args={[62, 14]} />
           <meshBasicMaterial color="#10201f" transparent opacity={0.86} toneMapped={false} fog={false} />
         </mesh>
-        <Label size={7} position={[0, 0, 0.3]} fog={false}>Akrivia city</Label>
+        <Label size={7} position={[0, 0, 0.3]} fog={false}>{label}</Label>
+        <mesh position={[0, -6.4, 0.2]} raycast={() => {}}><planeGeometry args={[62, 1.2]} /><meshBasicMaterial color={palette[color]} toneMapped={false} fog={false} /></mesh>
       </Billboard>
+    </group>
     </group>
   )
 }

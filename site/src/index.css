@@ -305,5 +305,13 @@ body.plain-body #root { height: auto; }
 .panel .flow-node { font-size: 13px; padding: 7px 4px; }
 .panel .flow-col + .flow-col::before { left: -19px; }
 .panel .results { grid-template-columns: 1fr 1fr; }
-.trips { display: flex; justify-content: center; gap: 8px; }
+.trips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.trips .pill { min-height: 38px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 700px) { .trips { gap: 6px; } .trips .pill { padding: 0 11px; font-size: 13px; } }
 .trips:empty { display: none; }
+.panel .flow:has(> :nth-child(4)) { gap: 18px; }
+.panel .flow:has(> :nth-child(4)) .flow-node { font-size: 12px; padding: 6px 2px; }
+.panel .flow:has(> :nth-child(4)) .flow-node small { font-size: 11px; }
+.panel .flow:has(> :nth-child(4)) .flow-col + .flow-col::before { left: -16px; font-size: 13px; }
+.panel .flow:has(> :nth-child(4)) .flow-col { flex: 1 1 auto; min-width: min-content; }
+.panel .flow:has(> :nth-child(4)) .flow-col:last-child { min-width: 78px; }
