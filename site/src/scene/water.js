@@ -98,7 +98,11 @@ ${SKY_GLSL}
   vec3 foamLight = min(light, vec3(1.0)) * 0.85;
   foamLight = mix(foamLight, vec3(dot(foamLight, vec3(0.3, 0.5, 0.2))) * vec3(0.16, 0.2, 0.3), dark); // pale, not glowing, in the dark
   outgoingLight = mix(mix(totalDiffuse, mirrored, fres), foamLight, white) + min(reflectedLight.directSpecular * 0.4, vec3(3.0)) * (1.0 - white);
-  #include <opaque_fragment>`)
+${lake ? '' : `  // far out, the sea fades into the very colour the sky has over it, so the horizon shows no line
+  vec3 out3 = vWater - cameraPosition;
+  outgoingLight = mix(outgoingLight, inverseACES(skyColor(normalize(vec3(out3.x, 0.0, out3.z)))), smoothstep(fogNear, fogFar, vFogDepth));
+`}  #include <opaque_fragment>`)
+      .replace('#include <fog_fragment>', lake ? '#include <fog_fragment>' : '')
   }
   m.customProgramCacheKey = () => (lake ? 'water-lake' : 'water-sea')
   return m

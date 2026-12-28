@@ -231,7 +231,7 @@ export function CitySign({ from, label, color, onSelect }) {
         <boxGeometry args={[BLOCK_W * 3, 46, 80]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      <Billboard position={[0, 62, 0]}>
+      <Billboard position={[0, 54, 0]}>
         <mesh {...hand}>
           <planeGeometry args={[62, 14]} />
           <meshBasicMaterial color="#10201f" transparent opacity={0.86} toneMapped={false} fog={false} />
