@@ -14,7 +14,7 @@ import { Traffic } from './Traffic.jsx'
 import { band, rect, sweep, useSharedMaterials } from './Corners.jsx'
 import { Label } from './Kit.jsx'
 import { LampPools } from './Districts.jsx'
-import { Screen } from './Displays.jsx'
+import { Screen, StationNames } from './Displays.jsx'
 import { addLeaves } from './foliage.js'
 import { getModel } from './model.js'
 
@@ -196,6 +196,7 @@ export function CityScene({ id, from, shown, night, low, reduce, onReady }) {
           <LampPools lamps={parts.lamps} night={night} />
         </group>
       ))}
+      {plan.signs.map(([no, name, color], i) => <group key={no} position={[i * BLOCK_W, 0, 0]}><StationNames no={no} name={name} color={color} /></group>)}
       {plan.screens.map(([b, x, y, z, w, h, ...say], i) => <Screen key={i} position={[b * BLOCK_W + x, y, z]} w={w} h={h} say={say} />)}
       {live && plan.flows.map((f, i) => <Flow key={i} flow={f} moving={!reduce} />)}
     </group>

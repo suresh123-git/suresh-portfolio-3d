@@ -6,7 +6,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
 import { Base, Label, Platform, Viaduct } from './Kit.jsx'
-import { ADS, AdScreen, BOARD, LedBoard, RouteMap } from './Displays.jsx'
+import { ADS, AdScreen, BOARD, Board, LedBoard, RouteMap, StationNames } from './Displays.jsx'
 import { getModel } from './model.js'
 import { addLeaves, later } from './foliage.js'
 import { photoColors } from './daylight.js'
@@ -61,7 +61,7 @@ function Entrance({ stop }) {
     <group position={[12, 16.9, -14.8]}>
       <Photo url="./photos/me.jpg" position={[-3.6, 0, 0]} size={[6.4, 7.6]} />
       <Label size={1.25} position={[3.75, 1.6, 0]} color={palette.ink}>{stop.title}</Label>
-      <Label size={0.62} position={[3.75, -0.5, 0]} color={palette.ink} maxWidth={6.6}>{stop.role}</Label>
+      <Label size={0.84} position={[3.75, -1, 0]} color={palette.ink} maxWidth={6.4} lineHeight={1.2}>{stop.role}</Label>
     </group>
   )
 }
@@ -111,8 +111,7 @@ function Bazaar({ stop, onPick }) {
     const x = -27 + i * 7.6
     return (
       <group key={i}>
-        <Label size={0.42} position={[x, 4.78, 15.5]} color={palette.ink} maxWidth={4.6}>{it.tag}</Label>
-        <Label size={0.34} position={[x, 4.3, 15.5]} color={palette.tomato} maxWidth={4.6}>{it.price}</Label>
+        <Board position={[x, 4.95, 16.4]} w={6} h={1.7} text={it.tag} back="#f1eadc" ink="#1d2126" />
         <Hit position={[x, 2.7, FRONT_Z]} size={[6, 4.8, 3.6]} onClick={() => onPick(i)} />
       </group>
     )
@@ -124,8 +123,7 @@ function Park({ stop, onPick }) {
     const x = -21 + i * 13
     return (
       <group key={i}>
-        <Label size={0.42} position={[x, 3.62, 15.42]} maxWidth={4.4}>{it.tag}</Label>
-        <Label size={0.32} position={[x, 3.08, 15.42]} color={palette.sun} maxWidth={4.4}>5 / 5 stars</Label>
+        <Board position={[x, 4.4, 17]} w={6.4} h={2} posts text={it.tag} line="5 / 5 stars" back="#3d2a78" lineInk="#ffd27a" />
         <Hit position={[x, 2.2, FRONT_Z - 0.5]} size={[5, 4.2, 3.6]} onClick={() => onPick(i)} />
       </group>
     )
@@ -133,8 +131,11 @@ function Park({ stop, onPick }) {
 }
 
 function Terminus({ onPick }) {
-  return ['email', 'linkedin', 'resume', 'github'].map((c, i) => (
-    <Hit key={c} position={[-15 + i * 10, 2.4, FRONT_Z]} size={[6.6, 4.6, 3.2]} onClick={() => onPick(c)} />
+  return Object.entries({ email: 'Email', linkedin: 'LinkedIn', resume: 'Résumé', github: 'GitHub' }).map(([c, name], i) => (
+    <group key={c}>
+      <Board position={[-15 + i * 10, 4.05, 18.12]} w={6} h={1.4} text={name} back="#12161b" edge={palette.tomato} />
+      <Hit position={[-15 + i * 10, 2.4, FRONT_Z]} size={[6.6, 4.6, 3.2]} onClick={() => onPick(c)} />
+    </group>
   ))
 }
 
@@ -280,6 +281,7 @@ export function District({ stop, onPick, load, night, active, here, low, grown }
         <>
           {kit && <primitive object={kit} />}
           <primitive object={own} />
+          <StationNames no={stop.no} name={stop.label} color={stop.color} />
           {!low && grown && <StationGrass block={block} here={here} />}
           <LampPools lamps={[...(kit?.userData.lamps || []), ...(own.userData.lamps || [])]} night={night} />
         </>

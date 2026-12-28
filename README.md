@@ -50,7 +50,7 @@ All of this is made in code in `site/src/scene/`; only the sky adds a download (
 - `Displays.jsx` draws the LED boards, the tech route maps and the advertising screens from `data.js`.
 - `Skyline.jsx` is the city across the water and `Traffic.jsx` the vehicles, both drawn as instances.
 - `branch.js` is the branch line that leaves the loop for a city, one shape turned to each station.
-  `Cities.jsx` draws the bridges and the cities, `cityPlans.js` lists each city's screens and moving things.
+  `Cities.jsx` draws the bridges and the cities, `cityPlans.js` lists each city's station names, screens and moving things. Screens carry few words, set by `Displays.jsx` as large as they fit.
   Akrivia, Coforge, AI Lab and Moonlight each have a city that tells the station's story in three stops
   (`cities` in `data.js`, words and figures from the stations themselves), opened from the station's card or
   the whole-city view. Each model (`blender/build_city.py -- --city <name>`, about 1.5 MB) downloads only

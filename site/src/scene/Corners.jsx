@@ -241,15 +241,14 @@ function Trophy({ onClick }) {
   // a cream plaque on four of the plinth's eight faces: the result on two, the city's name on two
   const result = (
     <>
-      <Label size={0.95} position={[0, 0.62, 0]} color="#1d2126">2nd</Label>
-      <Label size={0.42} position={[0, -0.05, 0]} color="#b8452e">in India</Label>
-      <Label size={0.21} position={[0, -0.62, 0]} color="#5a4a3e" maxWidth={2} textAlign="center" lineHeight={1.15}>Google Build with AI 2026</Label>
+      <Label size={1.15} position={[0, 0.42, 0]} color="#1d2126">2nd</Label>
+      <Label size={0.6} position={[0, -0.55, 0]} color="#9c3018">in India</Label>
     </>
   )
   const name = (
     <>
       <Label size={0.58} position={[0, 0.35, 0]} color="#1d2126">SURESH</Label>
-      <Label size={0.3} position={[0, -0.35, 0]} color="#0f9b8e">METRO CITY</Label>
+      <Label size={0.36} position={[0, -0.35, 0]} color="#0a6a61">METRO CITY</Label>
     </>
   )
   const faces = [[0, result], [Math.PI, result], [Math.PI / 2, name], [-Math.PI / 2, name]]

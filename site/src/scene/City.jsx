@@ -40,7 +40,7 @@ const SUN = { day: new THREE.Color('#ffe9cf'), dusk: new THREE.Color('#ff9c62'),
 const DUSK_UP = THREE.MathUtils.degToRad(21) // how high the sun stands at sunset
 // how much brighter each glowing material gets at night (multiplies its own emissive strength); lit
 // windows (glassLit) come on one by one instead, in their shader (daylight.js)
-const GLOW = { lampGlow: 1.2, headlight: 2.4, redCross: 1.6, ledWarm: 3, streetLed: 5, signText: 2.2, signRed: 3, screenLit: 1.7, cabinLight: 2.6, cabin: 5, cabinFloor: 4, seat: 4, tailLight: 1.6 }
+const GLOW = { lampGlow: 1.2, headlight: 2.4, redCross: 1.6, ledWarm: 3, streetLed: 5, signText: 1, signRed: 3, screenLit: 1.7, cabinLight: 2.6, cabin: 5, cabinFloor: 4, seat: 4, tailLight: 1.6 }
 
 // Moves `progress` (a ride position: station index, fractional while moving, counting on past the
 // last station around the loop) toward `target`, steers the train's cars along the track, and flies
