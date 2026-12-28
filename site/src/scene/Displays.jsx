@@ -163,3 +163,27 @@ export function AdScreen({ stop, onPick }) {
     </group>
   )
 }
+
+// A plain screen on a building: a small line, a large one, and a note
+export function Screen({ position, w, h, say }) {
+  const [top, big, note, tint] = say
+  const draw = useMemo(() => (g, W, H) => {
+    const back = g.createLinearGradient(0, 0, W, H)
+    back.addColorStop(0, '#10181f')
+    back.addColorStop(1, '#0c2b2e')
+    g.fillStyle = back
+    g.fillRect(0, 0, W, H)
+    g.textBaseline = 'middle'
+    g.textAlign = 'left'
+    const x = H * 0.12
+    const wide = W - 2 * x
+    g.fillStyle = tint
+    fit(g, latin(big), x, H * (note ? 0.35 : 0.66), H * (note ? 0.44 : 0.46), wide)
+    g.fillStyle = '#ffffff'
+    fit(g, top, x, H * (note ? 0.68 : 0.24), H * (note ? 0.14 : 0.2), wide)
+    g.fillStyle = '#b5cbd0'
+    if (note) fit(g, note, x, H * 0.86, H * 0.1, wide)
+  }, [top, big, note, tint])
+  const mat = useScreen(w > 8 ? 1024 : 512, Math.round((w > 8 ? 1024 : 512) * h / w), draw)
+  return <mesh material={mat} position={position} raycast={() => {}}><planeGeometry args={[w, h]} /></mesh>
+}

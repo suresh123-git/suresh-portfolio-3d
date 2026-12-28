@@ -49,6 +49,10 @@ All of this is made in code in `site/src/scene/`; only the sky adds a download (
 - `skylight.js` lights the scene from two small photographed panoramas made by `tools/make_sky.py`.
 - `Displays.jsx` draws the LED boards, the tech route maps and the advertising screens from `data.js`.
 - `Skyline.jsx` is the city across the water and `Traffic.jsx` the vehicles, both drawn as instances.
+- `branch.js` is the branch line to Akrivia city and `AkriviaCity.jsx` the bridge and the city: the Kafka case
+  study in three stops (`akriviaCity` in `data.js`, words from the item's `story`), opened from Akrivia's card.
+  Its model (`blender/build_city.py`, about 1.5 MB) downloads only when someone asks to go, and borrows
+  its textures from the Akrivia block.
 - `NightFx.jsx` is the finishing pass: contact shadows, a restrained glow and the tone curve (not in `?lite`).
 - `water.js` draws the sea and the lake: ripples, foam, sun glitter and the sky's reflection. The lake also
   mirrors the trophy, the island and the trees, in a half-size pass that runs only while the lake is on

@@ -292,3 +292,18 @@ body.plain-body #root { height: auto; }
   [data-theme='night'] .extras { background: #161f31; }
   [data-theme='night'] .top nav .extras .pill:not(.on), [data-theme='night'] .top nav .extras a { background: #1f2a40; color: #e9ecf5; }
 }
+
+/* Akrivia city: the way in, and the way on */
+.city-link { margin: 6px 0 12px; }
+.city-link .btn { border: 0; cursor: pointer; font: 600 16px Outfit, sans-serif; background: var(--c); color: var(--on); }
+.city-link .btn[aria-disabled='true'] { cursor: progress; opacity: 0.85; }
+.city-link .small { margin: 6px 0 0; }
+.city-next { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+.city-next .btn { cursor: pointer; font: 600 15px Outfit, sans-serif; margin: 0; }
+.panel .design { padding-left: 20px; margin: 10px 0; display: grid; gap: 6px; }
+.panel .flow { gap: 22px; }
+.panel .flow-node { font-size: 13px; padding: 7px 4px; }
+.panel .flow-col + .flow-col::before { left: -19px; }
+.panel .results { grid-template-columns: 1fr 1fr; }
+.trips { display: flex; justify-content: center; gap: 8px; }
+.trips:empty { display: none; }

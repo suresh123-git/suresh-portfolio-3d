@@ -157,7 +157,7 @@ function poolTexture() {
   return poolTex
 }
 
-function LampPools({ lamps, night }) {
+export function LampPools({ lamps, night }) {
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, depthWrite: false, toneMapped: false, fog: false }), [])
   const halo = useMemo(() => new THREE.SpriteMaterial({ map: poolTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), [])
   const seen = useRef(-1)

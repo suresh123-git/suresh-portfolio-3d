@@ -15,6 +15,8 @@ import World from './World.jsx'
 import { allMaterials, getModel, materialCount } from './model.js'
 import { prepareDoors } from './doors.js'
 import { colors, fx, glow, inverseACES, makeClock, mixC, mixN, photoLight, setTime, smooth } from './daylight.js'
+import { AkriviaCity, Bridge, CitySign } from './AkriviaCity.jsx'
+import { STOPS as CITY_STOPS, branchAt, cityToWorld, crossing } from './branch.js'
 import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
 
 // if the file can't be fetched (say, a new deploy replaced it while the page was open), the picture simply goes without
@@ -42,10 +44,14 @@ const GLOW = { lampGlow: 1.2, headlight: 2.4, redCross: 1.6, ledWarm: 3, streetL
 // Moves `progress` (a ride position: station index, fractional while moving, counting on past the
 // last station around the loop) toward `target`, steers the train's cars along the track, and flies
 // the camera to each station's view. Once settled, the visitor can drag to look around.
-function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, overview, lakeside, night, low }) {
+// `branch` is how far along the branch line to Akrivia city the train is (0: on the loop), `city` the stop there
+// it should ride to (0: none). The train always leaves and returns through the Akrivia platform.
+function Ride({ stops, progress, target, branch, city, train, onArrive, reduce, cardOpen, overview, lakeside, night, low }) {
   const { camera, size, scene, invalidate } = useThree()
   const controls = useRef()
-  const tween = useRef(null)
+  const legs = useRef([])
+  const tween = useRef(null) // the leg being ridden
+  const onward = useRef(1) // 1: riding out to the city, -1: riding home
   const settled = useRef(false)
   const pad = useRef(0)
   const padY = useRef(0)
@@ -67,12 +73,23 @@ function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, over
 
   useEffect(() => {
     settled.current = false
-    const from = progress.current
-    if (from === target) return
-    const dur = reduce ? 0.01 : Math.min(6, 2.4 + 0.9 * Math.abs(target - from))
-    tween.current = { from, to: target, t: 0, dur }
+    const riding = tween.current !== null
+    const plan = []
+    const loop = () => {
+      const from = progress.current
+      plan.push({ on: progress, from, to: target, t: 0, dur: reduce ? 0.01 : Math.min(6, 2.4 + 0.9 * Math.abs(target - from)), ease })
+    }
+    const along = (from, to) => plan.push({ on: branch, from, to, t: 0, dur: reduce ? 0.01 : 2.6 + Math.abs(to - from) / 38, ease: Math.abs(to - from) > 100 ? smooth : ease })
+    const away = progress.current !== target
+    let d = branch.current
+    if (d > 0 && (away || !city)) { along(d, 0); d = 0 } // home first
+    if (away) loop()
+    if (city && d !== CITY_STOPS[city]) along(d, CITY_STOPS[city])
+    tween.current = plan.shift() ?? null
+    legs.current = plan
+    if (!tween.current && riding) onArrive(target, city) // turned back before it had moved
     invalidate()
-  }, [target, progress, reduce, invalidate])
+  }, [target, city, progress, branch, reduce, onArrive, invalidate])
   // anything that moves the camera wakes the render loop (it only draws when something changes)
   useEffect(() => { settled.current = false; invalidate() }, [overview, lakeside, cardOpen, size.width, size.height, invalidate])
   // the lake's mirror image is lit by the same lights
@@ -107,19 +124,22 @@ function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, over
     const tw = tween.current
     if (tw) {
       tw.t = Math.min(1, tw.t + dt / tw.dur)
-      progress.current = tw.from + (tw.to - tw.from) * ease(tw.t)
+      tw.on.current = tw.t >= 1 ? tw.to : tw.from + (tw.to - tw.from) * tw.ease(tw.t)
+      if (tw.on === branch) onward.current = Math.sign(tw.to - tw.from) || 1
       if (tw.t >= 1) {
-        tween.current = null
-        onArrive(tw.to)
+        tween.current = legs.current.shift() ?? null
+        if (!tween.current) onArrive(target, city)
       }
     }
     const s = arcOf(progress.current)
+    const d = branch.current
+    const pose = (off) => (d > 0 ? branchAt(d + off) : trackAt(s + off))
     if (train) {
       for (const car of train.children) {
         const k = +car.name.slice(3)
         if (!(k >= 0)) continue
-        const back = trackAt(s + CAR_OFFSETS[k] - BOGIE).p
-        const front = trackAt(s + CAR_OFFSETS[k] + BOGIE).p
+        const back = pose(CAR_OFFSETS[k] - BOGIE).p
+        const front = pose(CAR_OFFSETS[k] + BOGIE).p
         car.position.set((back.x + front.x) / 2, 0, (back.y + front.y) / 2)
         car.rotation.set(0, Math.atan2(back.y - front.y, front.x - back.x), 0)
       }
@@ -158,7 +178,7 @@ function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, over
       camera.updateProjectionMatrix()
     }
 
-    const { p, t } = trackAt(s)
+    const { p, t } = pose(0)
     const n = outward(t)
     // On a tall screen, back off just enough that about 40 units (the train and its platform) span
     // the screen's width: the full width of the block would leave everything small.
@@ -171,8 +191,8 @@ function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, over
       // a tall phone screen is narrow, so the whole ring needs a camera much further back
       // (on a wide one it looks across the ring to the skyline)
       look.set(0, portrait ? -30 : 4, 0)
-      const d = portrait ? 470 : 262
-      want.set(n.x * d, portrait ? 470 : 98, n.y * d)
+      const back = portrait ? 470 : 262
+      want.set(n.x * back, portrait ? 470 : 98, n.y * back)
     } else {
       // from across the street, a few storeys up: the train crosses the picture with the skyline behind it
       const i = Math.floor(progress.current)
@@ -182,6 +202,23 @@ function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, over
       const out = 7 * w
       look.set(p.x + t.x * 1.5 + n.x * out, 9.5 - 7 * w, p.y + t.y * 1.5 + n.y * out)
       want.set(look.x + (-24 * t.x + 47 * n.x) * k, look.y + (9.5 + 17.5 * w) * k, look.z + (-24 * t.y + 47 * n.y) * k)
+      // in Akrivia city the landmarks are taller: from further off, looking higher
+      const c = d > 0 ? smooth((d - CITY_STOPS[1] + 70) / 60) : 0
+      if (c > 0) {
+        low3.set(p.x + t.x * 2, 14.5, p.y + t.y * 2)
+        above.set(low3.x + (-27 * t.x + 66 * n.x) * k, 14.5 + 8 * k, low3.z + (-27 * t.y + 66 * n.y) * k)
+        look.lerp(low3, c)
+        want.lerp(above, c)
+      }
+      // over the water: further back and higher, looking the way the train is going
+      const x = d > 0 ? crossing(d) : 0
+      if (x > 0) {
+        const o = onward.current
+        low3.set(p.x + t.x * 16 * o, 11, p.y + t.y * 16 * o)
+        above.set(low3.x + (-54 * o * t.x + 40 * n.x) * k, 11 + 17 * k, low3.z + (-54 * o * t.y + 40 * n.y) * k)
+        look.lerp(low3, x)
+        want.lerp(above, x)
+      }
     }
     const c = controls.current
     if (!settled.current) {
@@ -326,13 +363,25 @@ const SPOTS = [
   [-15, 1.9, 1.2, 24, 14], [-4, 1.9, 1.2, 24, 14], // the sidewalk under the concourse
   [9.8, 4.6, 5.0, 70, 15], // the entrance
 ]
-function StationLights({ progress, night }) {
+function StationLights({ progress, branch, night }) {
   const lights = useRef([])
   useFrame(() => {
+    const d = branch.current
+    if (d > CITY_STOPS[1] - 70) { // in the city
+      const b = Math.max(0, Math.min(2, Math.round((d - CITY_STOPS[1]) / 64)))
+      const near = Math.max(0, 1 - Math.abs(d - CITY_STOPS[b + 1]) / 21)
+      lights.current.forEach((l, k) => {
+        const [x, y, z, power] = SPOTS[k]
+        const at = cityToWorld(b * 64 + x, z)
+        l.position.set(at.x, y, at.y)
+        l.intensity = power * night.glow * night.glow * near
+      })
+      return
+    }
     const i = Math.round(progress.current)
     const { u, t, origin } = blockFrame(i)
     // they fade as the train leaves one station and come up at the next
-    const near = Math.max(0, 1 - Math.abs(progress.current - i) * 3)
+    const near = Math.max(0, 1 - Math.abs(progress.current - i) * 3) * Math.max(0, 1 - d / 24)
     lights.current.forEach((l, k) => {
       const [x, y, z, power] = SPOTS[k]
       l.position.set(origin.x + t.x * x + u.x * z, y, origin.y + t.y * x + u.y * z)
@@ -462,7 +511,7 @@ function Warmup({ go, onLift, onDone }) {
 // What the city can open without: mountains, mist, the park's grass and every tree's leaves. Made once the
 // page is up, out of sight until the GPU has their shaders, so neither the opening nor the first frames
 // wait for them. Then the leaves grow in.
-function Scenery({ night, low, reduce, grown, onGrown }) {
+function Scenery({ cityUp, night, low, reduce, grown, onGrown }) {
   const { gl, scene, camera, invalidate } = useThree()
   const [made, setMade] = useState(false)
   const group = useRef()
@@ -487,7 +536,7 @@ function Scenery({ night, low, reduce, grown, onGrown }) {
   return (
     <group ref={group} visible={grown}>
       <Mountains low={low} />
-      <Skyline night={night} low={low} />
+      <Skyline low={low} cityUp={cityUp} />
       {!low && (
         <>
           <Mist night={night} reduce={reduce} />
@@ -512,7 +561,7 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active, branch, city, cityOpen, cityUp, onCityReady, onCity }) {
   const [train, setTrain] = useState(null)
   const [drawn, setDrawn] = useState(false)
   const lift = useCallback(() => setDrawn(true), [])
@@ -552,22 +601,25 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       {!drawn && <Curtain />}
       {!low && <Pace onSlow={onSlow} ready={ready} />}
       {evening && <NightSky night={night} count={low ? 1200 : 2500} />}
-      <Ride stops={stops} progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
+      <Ride stops={stops} progress={progress} target={target} branch={branch} city={city} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
       {stops.map((s, i) => {
         const { a, origin } = blockFrame(i)
         return (
           <group key={s.id} position={[origin.x, 0, origin.y]} rotation={[0, a, 0]}>
-            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} low={low} grown={grown} here={i === here && !overview} active={i === here && !overview ? active : null} />
+            <District stop={s} onPick={(item) => onPick(i, item)} load={all || near.has(i)} night={night} low={low} grown={grown} here={i === here && !overview && !city} active={i === here && !overview && !city ? active : null} />
             {overview && !lakeside && <PickBlock onSelect={() => onSelect(i)} />}
           </group>
         )
       })}
       <World night={night} active reduce={reduce} />
-      {ready && <Scenery night={night} low={low} reduce={reduce} grown={grown} onGrown={onGrown} />}
+      {ready && <Bridge />}
+      {cityOpen && <AkriviaCity stop={city} night={night} low={low} reduce={reduce} onReady={onCityReady} />}
+      {overview && !lakeside && ready && <CitySign onSelect={onCity} />}
+      {ready && <Scenery cityUp={cityUp} night={night} low={low} reduce={reduce} grown={grown} onGrown={onGrown} />}
       <Corners />
       <Park low={low} onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
-      {!low && <StationLights progress={progress} night={night} />}
+      {!low && <StationLights progress={progress} branch={branch} night={night} />}
       {!low && <Suspense fallback={null}><NightFx night={night} on={drawn} overview={overview} /></Suspense>}
     </>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { build, profile } from '../data.js'
-import Story from './Story.jsx'
+import { akriviaCity, build, profile, stops as stations } from '../data.js'
+import Story, { Flow } from './Story.jsx'
 
 /* global __BUILD_DATE__ */
 const updated = typeof __BUILD_DATE__ === 'undefined' ? null : new Date(__BUILD_DATE__)
@@ -104,7 +104,48 @@ function Items({ stop, picked, setPicked, onFocusItem }) {
   )
 }
 
-function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem }) {
+// The way to Akrivia city, on the station's card
+function CityLink({ openCity, state, loaded }) {
+  const busy = state === 'loading'
+  return (
+    <div className="city-link">
+      <button className="btn" onClick={() => openCity(1)} aria-disabled={busy}>
+        {busy ? `Opening the line… ${Math.round(loaded * 100)}%` : state === 'failed' ? 'Try the city again' : 'Explore this city →'}
+      </button>
+      <p className="small" role="status">{state === 'failed' ? 'The city didn’t arrive. Check your connection and try again.' : 'Optional: cross the bridge for the Kafka story in three stops.'}</p>
+    </div>
+  )
+}
+
+// One stop of the city: a part of the case study, in words
+function CityPanel({ n, onHide, openCity, leave }) {
+  const [open, setOpen] = useState(false)
+  const stop = akriviaCity.stops[n - 1]
+  const home = stations.find((s) => s.id === akriviaCity.from)
+  const story = home.items.find((it) => it.story).story
+  const next = akriviaCity.stops[n]
+  return (
+    <article id="card" tabIndex={-1} className={`panel c-${home.color} ${open ? 'open' : ''}`} aria-live="polite">
+      <button className="hide" onClick={onHide} aria-label="Hide the card" title="Hide card">›</button>
+      <p className="kicker">{akriviaCity.label} · Stop {n} of {akriviaCity.stops.length}</p>
+      <h1>{stop.title}</h1>
+      <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'Details'}</button>
+      <div className="rest">
+        {stop.part === 'problem' && story.problem.map((t) => <p key={t}>{t}</p>)}
+        {stop.part === 'design' && <><Flow flow={story.flow} /><ul className="design">{story.design.map((t) => <li key={t}>{t}</li>)}</ul></>}
+        {stop.part === 'result' && (
+          <dl className="results">{story.result.map(([k, v]) => <div key={v}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        )}
+      </div>
+      <p className="city-next">
+        {next && <button className="btn" onClick={() => openCity(n + 1)}>Next: {next.title} →</button>}
+        <button className="btn ghosted" onClick={leave}>← Back to the island</button>
+      </p>
+    </article>
+  )
+}
+
+function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem, cityLink }) {
   // on phones the panel opens as a short card; "Details" unfolds the rest (always open on wider screens)
   const [open, setOpen] = useState(picked !== null)
   return (
@@ -113,6 +154,7 @@ function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem }) {
       <p className="kicker">{stop.kicker}</p>
       <h1>{stop.title}</h1>
       {stop.role && <p className="role">{stop.role}</p>}
+      {cityLink}
       <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'Details'}</button>
       <div className="rest">
       <p>{stop.summary}</p>
@@ -169,9 +211,13 @@ const NEXT_MODE = [
   { icon: '☀', label: 'Day' },
 ]
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem }) {
-  const stop = stops[here]
-  const next = stops[(here + 1) % stops.length]
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem, city, openCity, cityState, cityLoaded }) {
+  const inCity = city > 0
+  const stop = inCity ? { ...akriviaCity.stops[city - 1], color: stops[here].color } : stops[here]
+  const next = inCity ? akriviaCity.stops[city] || stops[here] : stops[(here + 1) % stops.length]
+  const line = inCity ? akriviaCity.stops : stops // the stops on the map
+  const now = inCity ? city - 1 : here
+  const leave = () => go(here) // home over the bridge
   const moving = at === null
   return (
     <>
@@ -194,7 +240,9 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
         </nav>
       </header>
 
-      {!moving && !overview && cardOpen && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} restart={restart} onFocusItem={onFocusItem} />}
+      {!moving && !overview && cardOpen && inCity && <CityPanel key={stop.id} n={city} onHide={() => setCardOpen(false)} openCity={openCity} leave={leave} />}
+      {!moving && !overview && cardOpen && !inCity && <Panel key={stop.id} stop={stop} picked={picked} setPicked={setPicked} onHide={() => setCardOpen(false)} restart={restart} onFocusItem={onFocusItem}
+        cityLink={stop.id === akriviaCity.from && <CityLink openCity={openCity} state={cityState} loaded={cityLoaded} />} />}
       {!moving && !overview && !cardOpen && (
         <button className={`tab c-${stop.color}`} onClick={() => setCardOpen(true)}>
           <span>‹</span> {stop.no} · {stop.label}
@@ -202,21 +250,29 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
       )}
 
       <nav className={`display ${lakeside ? 'at-lake' : ''}`} aria-label="Metro">
+        <div className="trips">
         {overview && ready && (
           <button className="pill lakeside" aria-pressed={lakeside} onClick={() => setLakeside(!lakeside)}>
             {lakeside ? 'Back to the whole city' : 'Lakeside view'}
           </button>
         )}
+        {overview && ready && !lakeside && (
+          <button className="pill lakeside" onClick={() => openCity(city || 1)}>{akriviaCity.label} →</button>
+        )}
+        </div>
         <ol className="map">
-          {stops.map((s, i) => (
-            <li key={s.id} className={`${i === here ? 'here' : ''} c-${s.color}`}>
-              <button onClick={() => go(i)} aria-current={i === here ? 'location' : undefined} title={`${s.no} · ${s.label}`} aria-label={`${s.no} · ${s.label}`}>
+          {inCity && (
+            <li className="c-teal"><button onClick={leave} title="Back to the island" aria-label="Back to the island"><i /><span>Island</span></button></li>
+          )}
+          {line.map((s, i) => (
+            <li key={s.id} className={`${i === now ? 'here' : ''} c-${s.color || stop.color}`}>
+              <button onClick={() => (inCity ? openCity(i + 1) : go(i))} aria-current={i === now ? 'location' : undefined} title={`${s.no} · ${s.label}`} aria-label={`${s.no} · ${s.label}`}>
                 <i />
                 <span>{s.label}</span>
               </button>
             </li>
           ))}
-          <li className="loop" aria-hidden="true"><span>↻</span></li>
+          {!inCity && <li className="loop" aria-hidden="true"><span>↻</span></li>}
         </ol>
         {tip && (
           <div className="tip" role="note">
@@ -233,13 +289,13 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
             </div>
             <div className="slot then">
               <span>{moving ? 'Then' : 'Next'}</span>
-              <b>{next.no} · {next.label}{here === stops.length - 1 ? ' ↻' : ''}</b>
+              <b>{next.no} · {next.label}{!inCity && here === stops.length - 1 ? ' ↻' : ''}</b>
             </div>
           </div>
           <button className="arrow go" onClick={() => step(1)} aria-label="Next station">▶</button>
-          <button className="auto" aria-pressed={playing} aria-label={playing ? 'Pause the ride' : 'Auto ride'} onClick={() => setPlaying(!playing)}>
+          {inCity ? <button className="auto" onClick={leave} aria-label="Back to the island">↩<span className="auto-label"> Back to island</span><span className="auto-short"> Island</span></button> : <button className="auto" aria-pressed={playing} aria-label={playing ? 'Pause the ride' : 'Auto ride'} onClick={() => setPlaying(!playing)}>
             {playing ? '❚❚' : '▶'}<span className="auto-label">{playing ? ' Pause' : ' Auto ride'}</span><span className="auto-short">{playing ? '' : ' Auto'}</span>
-          </button>
+          </button>}
         </div>
         {!moving && <p className="hint">{lakeside ? 'Drag to look across the lake' : overview ? 'Drag to turn the city · pick a station to ride there' : 'Drag the city to look around'}</p>}
       </nav>

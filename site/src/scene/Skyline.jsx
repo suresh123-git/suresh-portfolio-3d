@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { INVERSE_ACES, SKY_GLSL, glow, sky } from './daylight.js'
 import { random } from './foliage.js'
+import { inCity } from './branch.js'
 
 const SEA_Y = -1.9
 const TURN = Math.PI * 2
@@ -60,8 +61,9 @@ float h21(vec2 p) { return fract(sin(dot(mod(p, 311.0), vec2(127.1, 311.7))) * 4
   return m
 }
 
-export function Skyline({ low }) {
-  const { towers, land, mats, geos } = useMemo(() => {
+// `cityUp`: Akrivia city stands; the towers that hold its place till then make way
+export function Skyline({ low, cityUp }) {
+  const { towers, holding, land, mats, geos } = useMemo(() => {
     const rnd = random(23)
     const list = []
     const want = low ? 150 : 420
@@ -88,16 +90,22 @@ export function Skyline({ low }) {
     }
     const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
     const mat = material()
-    const towers = new THREE.InstancedMesh(geo, mat, list.length)
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
     const up = new THREE.Vector3(0, 1, 0)
-    list.forEach(([a, r, w, h, d, turn, tint], i) => {
-      m.compose(new THREE.Vector3(Math.sin(a) * r, SEA_Y + 1, Math.cos(a) * r), q.setFromAxisAngle(up, turn), new THREE.Vector3(w, h, d))
-      towers.setMatrixAt(i, m)
-      towers.setColorAt(i, tint)
-    })
-    towers.computeBoundingSphere()
+    const place = (some) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, some.length)
+      some.forEach(([a, r, w, h, d, turn, tint], i) => {
+        m.compose(new THREE.Vector3(Math.sin(a) * r, SEA_Y + 1, Math.cos(a) * r), q.setFromAxisAngle(up, turn), new THREE.Vector3(w, h, d))
+        mesh.setMatrixAt(i, m)
+        mesh.setColorAt(i, tint)
+      })
+      mesh.computeBoundingSphere()
+      return mesh
+    }
+    const within = ([a, r]) => inCity(Math.sin(a) * r, Math.cos(a) * r)
+    const towers = place(list.filter((x) => !within(x)))
+    const holding = place(list.filter(within))
     // the ground they stand on: low quays, open where the water runs through
     const pos = []
     const idx = []
@@ -115,9 +123,9 @@ export function Skyline({ low }) {
     g.computeVertexNormals()
     const ground = new THREE.MeshStandardMaterial({ color: '#3a3d3b', roughness: 1, side: THREE.DoubleSide })
     const land = new THREE.Mesh(g, ground)
-    for (const o of [towers, land]) o.raycast = () => {}
-    return { towers, land, mats: [mat, ground], geos: [geo, g] }
+    for (const o of [towers, holding, land]) o.raycast = () => {}
+    return { towers, holding, land, mats: [mat, ground], geos: [geo, g] }
   }, [low])
-  useEffect(() => () => { mats.forEach((x) => x.dispose()); geos.forEach((x) => x.dispose()); towers.dispose() }, [mats, geos, towers])
-  return <><primitive object={towers} /><primitive object={land} /></>
+  useEffect(() => () => { mats.forEach((x) => x.dispose()); geos.forEach((x) => x.dispose()); towers.dispose(); holding.dispose() }, [mats, geos, towers, holding])
+  return <><primitive object={towers} /><primitive object={holding} visible={!cityUp} /><primitive object={land} /></>
 }

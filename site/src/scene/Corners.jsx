@@ -10,14 +10,14 @@ import { Label } from './Kit.jsx'
 import { Lawn, ParkTrees } from './Nature.jsx'
 import { MIRROR_LAYER, makeMirror, waterMaterial } from './water.js'
 
-const STEPS = 20
 // The inner edge of the corner stops short of the block's back edge: the curve is too tight there
 // (the park underneath fills the sliver).
 const INNER = TRACK_Z - 17.5
 
 // A band of the corner between offsets z0 and z1 (block frame: z out of the ring) at height y,
 // with optional walls hanging down from its inner and outer edges. UVs in world units / tile.
-function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
+export function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
+  const STEPS = k.steps ?? 20
   const pos = []
   const uv = []
   const idx = []
@@ -66,7 +66,8 @@ function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
 }
 
 // A cross-section ([offset from the track's middle, height], going round) swept along the corner
-function sweep(k, profile, { tile = 6, closed = true } = {}) {
+export function sweep(k, profile, { tile = 6, closed = true } = {}) {
+  const STEPS = k.steps ?? 20
   const pos = []
   const uv = []
   const idx = []
@@ -99,12 +100,12 @@ function sweep(k, profile, { tile = 6, closed = true } = {}) {
   g.computeVertexNormals()
   return g
 }
-const rect = (d0, d1, y0, y1) => [[d1, y0], [d1, y1], [d0, y1], [d0, y0]]
-const NAMES = { grass: '#47602f', quay: '#77736c', quayCap: '#a29d94', pave: '#8f8b84', asphalt: '#3b3b3d', concrete: '#a9a49c', concreteDark: '#8b867e', gravel: '#7f7a73', rail: '#c3c6ca', railSide: '#5b463a', steel: '#a9adb3', steelDark: '#33373c', concreteSleeper: '#8f8b84', lineWhite: '#d9d7d0', tactile: '#c99a2e', rubber: '#1b1c1e' }
+export const rect = (d0, d1, y0, y1) => [[d1, y0], [d1, y1], [d0, y1], [d0, y0]]
+const NAMES = { grass: '#47602f', quay: '#77736c', quayCap: '#a29d94', pave: '#8f8b84', asphalt: '#3b3b3d', concrete: '#a9a49c', concreteDark: '#8b867e', gravel: '#7f7a73', rail: '#c3c6ca', railSide: '#5b463a', steel: '#a9adb3', steelDark: '#33373c', concreteSleeper: '#8f8b84', lineWhite: '#d9d7d0', tactile: '#c99a2e', rubber: '#1b1c1e', ledWarm: '#ffe2b8', tailLight: '#c22a1c' }
 
 // Every corner is the same shape turned 45 degrees: one piece, one mesh per material, drawn eight times.
 // The sections match blender/build_block.py (its y is minus our z).
-function useCornerParts() {
+export function useSharedMaterials() {
   const [mats, setMats] = useState(null)
   useEffect(() => {
     let live = true
@@ -113,6 +114,11 @@ function useCornerParts() {
     }, () => {})
     return () => { live = false }
   }, [])
+  return mats
+}
+
+function useCornerParts() {
+  const mats = useSharedMaterials()
   const parts = useMemo(() => {
     const k = corner(0)
     const by = {}

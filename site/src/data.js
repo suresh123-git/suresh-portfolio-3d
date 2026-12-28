@@ -47,6 +47,18 @@ export const build = {
 export const ticker =
   'NOW HIRING? ME.   ·   4+ YEARS OF BACKEND   ·   KAFKA · NESTJS · AWS   ·   LANGGRAPH · MCP · RAG   ·   RUNNER-UP, GOOGLE BUILD WITH AI 2026   ·   FRESH CODE DAILY   ·   '
 
+// Akrivia city: the Kafka case study told in three stops across the water. Its words and figures come from
+// the Kafka item's own `story` below.
+export const akriviaCity = {
+  from: 'akrivia',
+  label: 'Akrivia city',
+  stops: [
+    { id: 'akrivia-problem', no: 'A1', label: 'Problem', title: 'The monolith', part: 'problem' },
+    { id: 'akrivia-design', no: 'A2', label: 'Design', title: 'The Kafka hub', part: 'design' },
+    { id: 'akrivia-result', no: 'A3', label: 'Result', title: 'The result', part: 'result' },
+  ],
+}
+
 export const stops = [
   {
     id: 'entrance',
@@ -297,3 +309,7 @@ export const stops = [
     checkout: true,
   },
 ]
+
+// What a link's #name asks for: the city stop (1 to 3, or 0) and the station it belongs to
+export const cityStopFor = (hash) => akriviaCity.stops.findIndex((s) => '#' + s.id === hash) + 1
+export const stationFor = (hash) => stops.find((s) => s.id === (cityStopFor(hash) ? akriviaCity.from : hash.slice(1))) || stops[0]

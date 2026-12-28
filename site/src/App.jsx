@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import City from './scene/City.jsx'
 import Overlay from './ui/Overlay.jsx'
-import { profile, stops } from './data.js'
+import { akriviaCity, cityStopFor, profile, stationFor, stops } from './data.js'
 import { MODES, TONE } from './scene/daylight.js'
 import { getModel, onProgress, progressOf } from './scene/model.js'
 import { modelsFor } from './scene/files.js'
@@ -24,13 +24,14 @@ const savedTheme = () => {
 const seenTip = () => {
   try { return localStorage.getItem('metro-tip') === 'seen' } catch { return false }
 }
-const fromHash = () => {
-  const i = stops.findIndex((s) => '#' + s.id === location.hash)
-  return i < 0 ? 0 : i
-}
+const fromHash = () => stops.indexOf(stationFor(location.hash))
+const CITY_FROM = stops.findIndex((s) => s.id === akriviaCity.from)
+const CITY_MODELS = ['kit', 'block01', 'akriviacity'] // the city borrows materials from the first two
 
 export default function App() {
   const start = useRef(fromHash()).current
+  const startCity = useRef(cityStopFor(location.hash)).current
+  const cityLoadedRef = useRef(false)
   // The line is a loop, so the ride position keeps counting past the last station (8 is the
   // Entrance again, one lap on); the station is the position modulo the number of stations.
   const progress = useRef(start)
@@ -53,7 +54,18 @@ export default function App() {
   const [focusItem, setFocusItem] = useState(null) // the card item under the pointer or keyboard focus
   const [cardOpen, setCardOpen] = useState(true)
   // a visit opens on the whole city, unless its link names a station (such as #stack)
-  const [overview, setOverview] = useState(() => !stops.some((s) => '#' + s.id === location.hash))
+  const [overview, setOverview] = useState(() => location.hash.slice(1) !== stationFor(location.hash).id && !cityStopFor(location.hash))
+  // Akrivia city, across the water: the stop the train is at or riding to (0: it is on the island)
+  const branch = useRef(0)
+  const [city, setCity] = useState(0)
+  const cityRef = useRef(0)
+  cityRef.current = city
+  const [cityWant, setCityWant] = useState(0) // asked for, while the city is still on its way
+  const [cityOpen, setCityOpen] = useState(false) // its model is here
+  const [cityUp, setCityUp] = useState(false) // and ready to be seen
+  const [cityLoaded, setCityLoaded] = useState(0)
+  const [cityFailed, setCityFailed] = useState(false)
+  const onCityReady = useCallback(() => setCityUp(true), [])
   // the low view across the lake, opened from the whole-city view
   const [lakeside, setLakeside] = useState(false)
   useEffect(() => { if (!overview) setLakeside(false) }, [overview])
@@ -96,7 +108,10 @@ export default function App() {
     setPicked(null)
     setFocusItem(null)
     if (!keepPlaying) setPlaying(false)
-    if (d === 0) return
+    setCityWant(0)
+    const home = cityRef.current > 0
+    if (home) { setCity(0); cityRef.current = 0 }
+    if (d === 0 && !home) return
     hideTip()
     setAt(null)
     setTarget((t) => t + d)
@@ -110,7 +125,45 @@ export default function App() {
     if (d > COUNT / 2) d -= COUNT
     moveBy(d, keepPlaying)
   }, [target, moveBy])
-  const step = useCallback((d) => moveBy(d, false), [moveBy])
+  // To a stop in Akrivia city. The first time, its model is fetched before the train sets off.
+  const openCity = useCallback((n) => {
+    setOverview(false)
+    setCardOpen(true)
+    setPlaying(false)
+    setPicked(null)
+    setFocusItem(null)
+    hideTip()
+    setCityFailed(false)
+    if (cityRef.current === n) return
+    setCityWant(n)
+    if (cityLoadedRef.current) return
+    cityLoadedRef.current = true
+    const off = onProgress(() => setCityLoaded(progressOf(CITY_MODELS)))
+    setCityLoaded(progressOf(CITY_MODELS))
+    // in this order: the city's own materials have no pictures, so they must find the others already there
+    Promise.all([getModel('kit'), getModel('block01')]).then(() => getModel('akriviacity')).then(
+      () => setCityOpen(true),
+      () => { cityLoadedRef.current = false; setCityWant(0); setCityFailed(true) },
+    ).finally(off)
+  }, [hideTip])
+  useEffect(() => {
+    if (!cityWant || !cityUp || !ready) return
+    let d = wrap(CITY_FROM - wrap(targetRef.current))
+    if (d > COUNT / 2) d -= COUNT
+    setCityWant(0)
+    setAt(null)
+    targetRef.current += d
+    setTarget(targetRef.current)
+    setCity(cityWant)
+    startRumble()
+  }, [cityWant, cityUp, ready])
+  // a link to a city stop: from the Akrivia platform, once the page is up
+  useEffect(() => { if (ready && startCity) openCity(startCity) }, [ready, startCity, openCity])
+  const step = useCallback((d) => {
+    const n = cityRef.current + d
+    if (cityRef.current && n >= 1 && n <= akriviaCity.stops.length) openCity(n)
+    else moveBy(cityRef.current ? 0 : d, false)
+  }, [moveBy, openCity])
   // Start over: back to the Entrance (the short way round), with the card open and auto ride off
   const restart = useCallback(() => {
     setCardOpen(true)
@@ -123,12 +176,12 @@ export default function App() {
   const playingRef = useRef(false)
   playingRef.current = playing
   const popping = useRef(false)
-  const onArrive = useCallback((p) => {
+  const onArrive = useCallback((p, c = 0) => {
     setAt(wrap(p))
     stopRumble()
     chime()
-    announceHere(stops[wrap(p)].id)
-    const hash = '#' + stops[wrap(p)].id
+    if (!c) announceHere(stops[wrap(p)].id)
+    const hash = '#' + (c ? akriviaCity.stops[c - 1] : stops[wrap(p)]).id
     if (location.hash === hash) { popping.current = false; return }
     if (popping.current || playingRef.current) history.replaceState(null, '', hash)
     else history.pushState(null, '', hash)
@@ -151,17 +204,22 @@ export default function App() {
   const hereRef = useRef(here)
   hereRef.current = here
   goRef.current = go
+  const openCityRef = useRef(openCity)
+  openCityRef.current = openCity
   useEffect(() => {
     const onPop = () => {
       const i = fromHash()
-      popping.current = i !== hereRef.current
+      const c = cityStopFor(location.hash)
+      popping.current = i !== hereRef.current || c !== cityRef.current
       setCardOpen(true)
-      goRef.current(i)
+      if (c) openCityRef.current(c)
+      else goRef.current(i)
     }
     addEventListener('popstate', onPop)
     return () => removeEventListener('popstate', onPop)
   }, [])
 
+  const openFirst = useCallback(() => openCity(cityRef.current || 1), [openCity])
   // the whole-city view: tap a block to ride there
   const onSelect = useCallback((i) => { setCardOpen(true); go(i) }, [go])
 
@@ -196,7 +254,8 @@ export default function App() {
       >
         <Suspense fallback={null}>
           <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} lakeside={overview && lakeside} mode={mode} low={low} onSlow={() => setLow(true)} />
+            cardOpen={cardOpen} overview={overview} lakeside={overview && lakeside} mode={mode} low={low} onSlow={() => setLow(true)}
+            branch={branch} city={city} cityOpen={cityOpen} cityUp={cityUp} onCityReady={onCityReady} onCity={openFirst} />
         </Suspense>
       </Canvas>
       <Overlay
@@ -227,6 +286,10 @@ export default function App() {
         mode={mode}
         nextMode={nextMode}
         restart={restart}
+        city={city}
+        openCity={openCity}
+        cityState={cityFailed ? 'failed' : cityWant ? 'loading' : ''}
+        cityLoaded={cityLoaded}
       />
     </>
   )
