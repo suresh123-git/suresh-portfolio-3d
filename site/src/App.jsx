@@ -16,10 +16,10 @@ const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-r
 
 const COUNT = stops.length
 const wrap = (i) => ((i % COUNT) + COUNT) % COUNT
-// the time of day: an index into MODES (day, sunset, night)
+// the time of day: an index into MODES (day, sunset, evening)
 const savedTheme = () => {
   try { const i = MODES.indexOf(localStorage.getItem('metro-theme')); if (i >= 0) return i } catch { /* private mode */ }
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 2 : 0
+  return MODES.length - 1 // a first visit opens in the blue hour
 }
 const seenTip = () => {
   try { return localStorage.getItem('metro-tip') === 'seen' } catch { return false }

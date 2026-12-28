@@ -105,7 +105,7 @@ function mountainMaterial(low) {
     Object.assign(shader.uniforms, sky, { uNoise: { value: rippleTexture() } })
     shader.vertexShader = 'varying vec3 vLand; varying vec3 vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLand = position; vUp = normal;')
     shader.fragmentShader = `varying vec3 vLand; varying vec3 vUp;
-uniform sampler2D uNoise; uniform float dark;
+uniform sampler2D uNoise;
 ${INVERSE_ACES}
 ${SKY_GLSL}
 // noise laid on from three sides, so cliffs aren't streaked

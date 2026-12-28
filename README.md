@@ -42,9 +42,14 @@ npm run build      # static files in site/dist
 
 ## Light, water, nature and mountains
 
-All of this is made in code in `site/src/scene/`; it adds no downloads.
+All of this is made in code in `site/src/scene/`; only the sky adds a download (about 110 KB, `site/public/sky`).
 
-- `daylight.js` is the clock: 0 is day, 1 sunset, 2 night. Lights, sky, windows and glow all follow it.
+- `daylight.js` is the clock: 0 is day, 1 sunset, 2 evening (the blue hour; its key is still `night`).
+  Lights, sky, windows and glow all follow it. It also holds the window shader: every pane looks into a room of its own.
+- `skylight.js` lights the scene from two small photographed panoramas made by `tools/make_sky.py`.
+- `Displays.jsx` draws the LED boards, the tech route maps and the advertising screens from `data.js`.
+- `Skyline.jsx` is the city across the water and `Traffic.jsx` the vehicles, both drawn as instances.
+- `NightFx.jsx` is the finishing pass: contact shadows, a restrained glow and the tone curve (not in `?lite`).
 - `water.js` draws the sea and the lake: ripples, foam, sun glitter and the sky's reflection. The lake also
   mirrors the trophy, the island and the trees, in a half-size pass that runs only while the lake is on
   screen and seen from low down. `Mist.jsx` lays mist on the water, thickest at sunset.
@@ -98,9 +103,9 @@ keys) ride one station, Auto ride goes round and round, and the station map jump
 way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
 that station); "Whole city" goes back to it, and the
 time-of-day button goes from day to sunset (a low sun, long shadows, windows lighting up one by one) to
-a night ride with lit windows, street lamps and the train's headlight (day or night follows the device's
-dark mode until chosen). "Lakeside view", in the whole-city view, looks low across the park lake to the
-trophy. Tap a banner, stall, bench or counter in 3D, or use
+the blue hour, with lit windows, street lamps and the train's headlight. A first visit opens in the evening;
+a choice is remembered. "Lakeside view", in the whole-city view, looks low across the park lake to the
+trophy. Tap a board, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
@@ -112,11 +117,11 @@ download only once sound is on.
 Two items carry a case study (problem, design, a flow diagram, results): Akrivia's Kafka and Coforge's
 Sitemap to PDF. Add one to any item with a `story` in `site/src/data.js`; the "open to roles" box at the
 Entrance and Checkout comes from `profile.hiring` there. Hovering or tabbing to an item in the card
-outlines its banner, stall or bench in 3D. The train's doors open at each station.
+outlines its board, stall or bench in 3D. The train's doors open at each station.
 
 "Classic site ↗" in the top bar opens the classic portfolio in a new tab. `?plain` is the whole portfolio
 on one page without the 3D city; browsers without
-WebGL get it. It doesn't download three.js, and the glow pass downloads only at sunset or night.
+WebGL get it. It doesn't download three.js, and `?lite` leaves out the finishing pass.
 
 On phones the card sits at the bottom, and the station map shrinks to its coloured dots; on a phone held sideways it sits down the right. The page only
 draws while something moves (the cars and boats always move, unless the device asks for reduced

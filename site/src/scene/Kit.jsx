@@ -3,7 +3,7 @@
 import { Text } from '@react-three/drei'
 import { BLOCK_W, DECK_Y, PLATFORM_Z, STATION_DX, TRACK_Z, palette } from './layout.js'
 
-export const FONT = './fonts/baloo-2-latin-800-normal.woff'
+export const FONT = './fonts/outfit-latin-600-normal.woff'
 
 export function Box({ size, position, color, rotation, rough = 0.8, metal = 0, emissive, onClick, ...rest }) {
   return (

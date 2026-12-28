@@ -2,7 +2,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { makeSkylight } from './skylight.js'
+import { Skyline } from './Skyline.jsx'
 import { District } from './Districts.jsx'
 import { Corners, LAKESIDE, PARK, Park, TREES } from './Corners.jsx'
 import { ParkLawn, ParkLeaves } from './Nature.jsx'
@@ -16,29 +17,32 @@ import { prepareDoors } from './doors.js'
 import { colors, fx, glow, inverseACES, makeClock, mixC, mixN, photoLight, setTime, smooth } from './daylight.js'
 import { arcOf, blockFrame, HALF, mod, outward, trackAt } from './ring.js'
 
-// if the file can't be fetched (say, a new deploy replaced it while the page was open), night simply has no glow
+// if the file can't be fetched (say, a new deploy replaced it while the page was open), the picture simply goes without
 const NightFx = lazy(() => import('./NightFx.jsx').catch(() => ({ default: () => null })))
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-const CAR_OFFSETS = [-9.6, 0, 9.6] // car centres relative to the train's middle, back to front
+const CAR_OFFSETS = [-12.1, 0, 12.1] // car centres relative to the train's middle, back to front
+// stations whose stalls, benches or counters stand in front of the street: seen from higher up, so they show
+const STREETSIDE = ['stack', 'reviews', 'checkout']
+const BOGIE = 4 // each car hangs between its two bogies, this far either side of its middle
 const ORIGIN = new THREE.Vector3()
 
 // What the lighting fades between: [day, sunset, night]
-const BG = colors('#f1e2c8', '#f0a57c', '#0a1224')
-const SKY_LIGHT = colors('#fff1d6', '#ffa58c', '#4a5f9a')
-const GROUND_LIGHT = colors('#8a6a4a', '#6a4a52', '#141018')
-const HEMI = [1.1, 1.25, 0.5]
-const ENV = [0.35, 0.22, 0.08]
-const SUN = { day: new THREE.Color('#ffdcae'), dusk: new THREE.Color('#ff7e36'), moon: new THREE.Color('#9fb4ff') }
+const BG = colors('#c9d3da', '#cf9c8a', '#7f86a4')
+const SKY_LIGHT = colors('#dfeaf5', '#d9a9a6', '#6f8fd0')
+const GROUND_LIGHT = colors('#7d7264', '#5a4650', '#3a3036')
+const HEMI = [0.55, 0.65, 0.75]
+const ENV = [0.75, 0.8, 1.15]
+const SUN = { day: new THREE.Color('#ffe9cf'), dusk: new THREE.Color('#ff9c62'), moon: new THREE.Color('#a9bcf2') }
 const DUSK_UP = THREE.MathUtils.degToRad(21) // how high the sun stands at sunset
 // how much brighter each glowing material gets at night (multiplies its own emissive strength); lit
 // windows (glassLit) come on one by one instead, in their shader (daylight.js)
-const GLOW = { lampGlow: 2.5, headlight: 4, redCross: 2.5 }
+const GLOW = { lampGlow: 1.2, headlight: 2.4, redCross: 1.6, ledWarm: 3, streetLed: 5, signText: 2.2, signRed: 3, screenLit: 1.7, cabinLight: 2.6, cabin: 5, cabinFloor: 4, seat: 4, tailLight: 1.6 }
 
 // Moves `progress` (a ride position: station index, fractional while moving, counting on past the
 // last station around the loop) toward `target`, steers the train's cars along the track, and flies
 // the camera to each station's view. Once settled, the visitor can drag to look around.
-function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, lakeside, night, low }) {
+function Ride({ stops, progress, target, train, onArrive, reduce, cardOpen, overview, lakeside, night, low }) {
   const { camera, size, scene, invalidate } = useThree()
   const controls = useRef()
   const tween = useRef(null)
@@ -91,7 +95,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
     if (!lead || !head.current) return
     lead.add(head.current)
     lead.add(headTarget)
-    head.current.position.set(5.6, 8.0, 0)
+    head.current.position.set(7.6, 8.0, 0)
     headTarget.position.set(40, 6.2, 0)
     head.current.target = headTarget
   }, [train, headTarget])
@@ -114,9 +118,10 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
       for (const car of train.children) {
         const k = +car.name.slice(3)
         if (!(k >= 0)) continue
-        const { p, t } = trackAt(s + CAR_OFFSETS[k])
-        car.position.set(p.x, 0, p.y)
-        car.rotation.set(0, Math.atan2(-t.y, t.x), 0)
+        const back = trackAt(s + CAR_OFFSETS[k] - BOGIE).p
+        const front = trackAt(s + CAR_OFFSETS[k] + BOGIE).p
+        car.position.set((back.x + front.x) / 2, 0, (back.y + front.y) / 2)
+        car.rotation.set(0, Math.atan2(back.y - front.y, front.x - back.x), 0)
       }
     }
 
@@ -158,18 +163,25 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
     // On a tall screen, back off just enough that about 40 units (the train and its platform) span
     // the screen's width: the full width of the block would leave everything small.
     const fullAspect = (W + pad.current) / (H + padY.current)
-    const k = portrait ? Math.max(1, 40 / (2 * Math.tan(THREE.MathUtils.degToRad(20)) * fullAspect) / 69.4) : 1
+    const k = portrait ? Math.max(1, 34 / (2 * Math.tan(THREE.MathUtils.degToRad(20)) * fullAspect) / 55) : 1
     if (lakeside) {
       look.set(0, 12, 0)
       want.set(LAKESIDE.x * 70, 13, LAKESIDE.z * 70)
     } else if (overview) {
       // a tall phone screen is narrow, so the whole ring needs a camera much further back
-      look.set(0, portrait ? -30 : 0, 0)
-      const d = portrait ? 300 : 190
-      want.set(n.x * d, portrait ? 640 : 270, n.y * d)
+      // (on a wide one it looks across the ring to the skyline)
+      look.set(0, portrait ? -30 : 4, 0)
+      const d = portrait ? 470 : 262
+      want.set(n.x * d, portrait ? 470 : 98, n.y * d)
     } else {
-      look.set(p.x + t.x * 2 + n.x * 0.6, -2, p.y + t.y * 2 + n.y * 0.6)
-      want.set(look.x + (-20 * t.x + 48 * n.x) * k, look.y + 46 * k, look.z + (-20 * t.y + 48 * n.y) * k)
+      // from across the street, a few storeys up: the train crosses the picture with the skyline behind it
+      const i = Math.floor(progress.current)
+      const f = progress.current - i
+      const streetside = (j) => (STREETSIDE.includes(stops[mod(j)].id) ? 1 : 0)
+      const w = smooth(streetside(i) * (1 - f) + streetside(i + 1) * f)
+      const out = 7 * w
+      look.set(p.x + t.x * 1.5 + n.x * out, 9.5 - 7 * w, p.y + t.y * 1.5 + n.y * out)
+      want.set(look.x + (-24 * t.x + 47 * n.x) * k, look.y + (9.5 + 17.5 * w) * k, look.z + (-24 * t.y + 47 * n.y) * k)
     }
     const c = controls.current
     if (!settled.current) {
@@ -249,10 +261,10 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
       L.shadow.bias = overview ? -0.0012 : -0.00045
       if (tod < 1.5) {
         L.color.copy(SUN.day).lerp(SUN.dusk, Math.min(1, tod))
-        L.intensity = tod < 1 ? 3 + 2.2 * tod : 5.2 * (1 - sunk)
+        L.intensity = tod < 1 ? 3 + 1.2 * tod : 4.2 * (1 - sunk)
       } else {
         L.color.copy(SUN.moon)
-        L.intensity = 0.8 * (tod - 1.5) * 2
+        L.intensity = 0.55 * (tod - 1.5) * 2
       }
     }
     // keep the depth range tight: from far away the near plane moves out, so a phone's depth buffer
@@ -268,7 +280,7 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
       hemi.current.intensity = mixN(HEMI, tod)
     }
     if (head.current) {
-      head.current.intensity = 900 * night.glow * night.glow
+      head.current.intensity = 420 * night.glow * night.glow
       head.current.visible = night.glow > 0.02
     }
     let doorMoving = false
@@ -280,7 +292,6 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
       doorMoving = v !== dr.v || (dr.v < 1 && dr.still > 0 && dr.still <= 0.7 && !reduce) // moving, or about to open
       dr.v = v
       doors.uniform.value = v * v * (3 - 2 * v)
-      doors.inside.emissiveIntensity = 0.1 + 1.4 * night.glow
     }
     awake.current = !!(tween.current || !settled.current || pad.current !== padWant || padY.current !== padYWant || doorMoving)
     if (awake.current) state.invalidate()
@@ -292,8 +303,8 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
     if (scene.fog) {
       scene.fog.color.copy(fogColor)
       // the deep evening haze starts further out, so a phone's far-off view of the city stays clear
-      scene.fog.near = 500 + 300 * night.dusk
-      scene.fog.far = 1500 + 200 * night.dusk
+      scene.fog.near = overview ? 330 : 90
+      scene.fog.far = 1250
     }
     scene.environmentIntensity = mixN(ENV, tod)
   })
@@ -308,15 +319,37 @@ function Ride({ progress, target, train, onArrive, reduce, cardOpen, overview, l
   )
 }
 
-function Environment() {
-  const { gl, scene } = useThree()
+// A few real lights that travel with the train: under the platform roof, under the concourse and over the
+// entrance, warm against the blue evening. No shadows, so they cost little; slow devices do without.
+const SPOTS = [
+  [-16, 9.7, -5.2, 26, 18], [4, 9.7, -5.2, 26, 18], // platform
+  [-15, 1.9, 1.2, 24, 14], [-4, 1.9, 1.2, 24, 14], // the sidewalk under the concourse
+  [9.8, 4.6, 5.0, 70, 15], // the entrance
+]
+function StationLights({ progress, night }) {
+  const lights = useRef([])
+  useFrame(() => {
+    const i = Math.round(progress.current)
+    const { u, t, origin } = blockFrame(i)
+    // they fade as the train leaves one station and come up at the next
+    const near = Math.max(0, 1 - Math.abs(progress.current - i) * 3)
+    lights.current.forEach((l, k) => {
+      const [x, y, z, power] = SPOTS[k]
+      l.position.set(origin.x + t.x * x + u.x * z, y, origin.y + t.y * x + u.y * z)
+      l.intensity = power * night.glow * night.glow * near
+    })
+  })
+  return SPOTS.map(([, , , , reach], k) => <pointLight key={k} ref={(l) => { if (l) lights.current[k] = l }} color="#ffcf96" intensity={0} distance={reach} decay={1.7} />)
+}
+
+function Environment({ night }) {
+  const { gl, scene, invalidate } = useThree()
+  const light = useRef()
   useEffect(() => {
-    const pmrem = new THREE.PMREMGenerator(gl)
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    scene.environment = env
-    scene.environmentIntensity = 0.35
-    return () => { env.dispose(); pmrem.dispose() }
-  }, [gl, scene])
+    light.current = makeSkylight(gl, scene, invalidate)
+    return () => light.current.dispose()
+  }, [gl, scene, invalidate])
+  useFrame(() => light.current?.update(night.t))
   return null
 }
 
@@ -344,15 +377,12 @@ function NightCycle({ mode, night, reduce, onDay }) {
     state.invalidate()
     const f = night.glow
     glow.value = f
-    photoLight.value = 1 - 0.35 * night.current
+    photoLight.value = 1 - 0.25 * night.current
     for (const m of allMaterials()) {
       if (!m.emissive) continue
       const ud = m.userData
       if (ud.dayEI === undefined) ud.dayEI = m.emissiveIntensity
       if (GLOW[m.name]) m.emissiveIntensity = ud.dayEI * (1 + (GLOW[m.name] - 1) * f)
-      else if (m.name === 'street_lamp_01_bulb') { m.emissive.set('#ffc46b'); m.emissiveIntensity = 9 * f }
-      else if (m.name === 'street_lamp_01_glass') { m.emissive.set('#ffd08a'); m.emissiveIntensity = 5 * f }
-      else if (m.name === 'trainGlass') { m.emissive.set('#ffe9bf'); m.emissiveIntensity = 1.5 * f }
     }
   })
   return null
@@ -366,7 +396,7 @@ function NightSky({ night, count }) {
   useFrame(({ camera }) => {
     ref.current?.position.copy(camera.position)
     const g = ref.current?.children[0]?.geometry
-    if (g) g.setDrawRange(0, Math.round(count * smooth((night.t - 1.3) / 0.7)))
+    if (g) g.setDrawRange(0, Math.round(count * 0.22 * smooth((night.t - 1.4) / 0.6))) // the blue hour shows only the first few
   })
   return <group ref={ref}><Stars radius={800} depth={190} count={count} factor={12.5} saturation={0} fade speed={0.4} /></group>
 }
@@ -457,6 +487,7 @@ function Scenery({ night, low, reduce, grown, onGrown }) {
   return (
     <group ref={group} visible={grown}>
       <Mountains low={low} />
+      <Skyline night={night} low={low} />
       {!low && (
         <>
           <Mist night={night} reduce={reduce} />
@@ -507,21 +538,21 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
     const t = setTimeout(() => setAll(true), overview ? 0 : 2500) // the whole city in view: all of it now
     return () => clearTimeout(t)
   }, [ready, overview])
-  // the glow pass and the stars are there from the moment evening is chosen until the day is fully back
+  // the stars are there from the moment evening is chosen until the day is fully back
   const [evening, setEvening] = useState(mode > 0)
   useEffect(() => { if (mode > 0) setEvening(true) }, [mode])
   const onDay = useCallback(() => setEvening(false), [])
   return (
     <>
-      <color attach="background" args={['#f1e2c8']} />
-      <fog attach="fog" args={['#f1e2c8', 500, 1500]} />
-      <Environment />
+      <color attach="background" args={['#c9d3da']} />
+      <fog attach="fog" args={['#c9d3da', 90, 1250]} />
+      <Environment night={night} />
       <NightCycle mode={mode} night={night} reduce={reduce} onDay={onDay} />
       <Warmup go={warm && !!train} onLift={lift} onDone={onWarm} />
       {!drawn && <Curtain />}
       {!low && <Pace onSlow={onSlow} ready={ready} />}
       {evening && <NightSky night={night} count={low ? 1200 : 2500} />}
-      <Ride progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
+      <Ride stops={stops} progress={progress} target={target} train={train} onArrive={onArrive} reduce={reduce} cardOpen={cardOpen} overview={overview} lakeside={lakeside} night={night} low={low} />
       {stops.map((s, i) => {
         const { a, origin } = blockFrame(i)
         return (
@@ -536,7 +567,8 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
       <Corners />
       <Park low={low} onTrophy={() => onSelect(stops.findIndex((x) => x.id === 'ailab'))} />
       {train && <primitive object={train} />}
-      {evening && !low && <Suspense fallback={null}><NightFx night={night} on={drawn} /></Suspense>}
+      {!low && <StationLights progress={progress} night={night} />}
+      {!low && <Suspense fallback={null}><NightFx night={night} on={drawn} overview={overview} /></Suspense>}
     </>
   )
 }

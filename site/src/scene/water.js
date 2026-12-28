@@ -59,7 +59,7 @@ export function waterMaterial({ foam, tile, strength, fresnel, lake = false, ...
     Object.assign(shader.uniforms, sky, own, { uTime: waterTime, uRipple: { value: rippleTexture() } })
     shader.vertexShader = 'varying vec3 vWater;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWater = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = `varying vec3 vWater;
-uniform float uTime; uniform sampler2D uRipple; uniform float dark;
+uniform float uTime; uniform sampler2D uRipple;
 uniform float uMirror; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMatrix;
 ${INVERSE_ACES}
 ${SKY_GLSL}

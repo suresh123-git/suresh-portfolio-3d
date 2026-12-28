@@ -6,7 +6,7 @@ import { dispose, grow, lawnMask, later, leafCards, patchFoliage, random, scatte
 import { getModel, material } from './model.js'
 import { MIRROR_LAYER, rippleTexture } from './water.js'
 
-const COLORS = ['#5f9e45', '#7bb24f', '#4a8a3c'].map((c) => new THREE.Color(c))
+const COLORS = ['#4c6b33', '#5f7f3d', '#3d5a2e'].map((c) => new THREE.Color(c))
 
 // three lumpy clumps, like the trees in the Blender models
 function crownShape(detail) {
@@ -44,7 +44,7 @@ export function ParkTrees({ trees, low }) {
     crownMat.name = 'leaf1' // the same dark inside and light through the leaves as the models' crowns
     patchFoliage(crownMat)
     const crowns = new THREE.InstancedMesh(crownShape(low ? 1 : 2), crownMat, trees.length)
-    const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#6b4a30', roughness: 0.9 }), trees.length)
+    const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 0.9 }), trees.length)
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
     trees.forEach((t, i) => {
@@ -173,13 +173,13 @@ export function StationGrass({ block, here }) {
 // The park's lawn: the street kit's grass once it is here (a flat green until then), in lighter and
 // darker drifts so the pattern doesn't repeat when seen from above.
 export function Lawn({ radius, sides }) {
-  const [mat, setMat] = useState(() => new THREE.MeshStandardMaterial({ color: '#5a9a3b', roughness: 0.95 }))
+  const [mat, setMat] = useState(() => new THREE.MeshStandardMaterial({ color: '#47602f', roughness: 0.95 }))
   useEffect(() => {
     let live = true
     getModel('kit').then(() => {
       const kit = material('grass')
       if (!live || !kit?.map) return
-      const m = new THREE.MeshStandardMaterial({ map: kit.map, normalMap: kit.normalMap, normalScale: kit.normalScale, roughness: 0.95, color: new THREE.Color(3.1, 2.75, 2.3) })
+      const m = new THREE.MeshStandardMaterial({ map: kit.map, normalMap: kit.normalMap, normalScale: kit.normalScale, roughness: 0.95, color: new THREE.Color(2.3, 2.1, 1.8) })
       m.onBeforeCompile = (shader) => {
         shader.uniforms.uNoise = { value: rippleTexture() }
         shader.vertexShader = 'varying vec2 vGround;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGround = position.xy;')

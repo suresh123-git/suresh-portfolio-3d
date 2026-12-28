@@ -13,6 +13,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from parts import Parts  # noqa: E402
+
 random.seed(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -209,10 +212,22 @@ def cone(r1, r2, h, loc, material=None, verts=24, name=None):
     return o
 
 
+_font = None
+
+
+def sign_font():
+    global _font
+    if _font is None:
+        _font = bpy.data.fonts.load(os.path.join(ASSETS, 'fonts', 'outfit-600.ttf'))
+    return _font
+
+
 def text(body, loc, size, material, rot=(math.radians(90), 0, 0), extrude=0.04, align='CENTER', name=None):
     bpy.ops.object.text_add(location=loc, rotation=rot)
     o = bpy.context.object
     o.data.body = body
+    o.data.font = sign_font()
+    o.data.resolution_u = 3
     o.data.size = size
     o.data.extrude = extrude
     o.data.align_x = align
@@ -258,47 +273,93 @@ def move_to(objs, coll):
 
 # ---------------------------------------------------------------- materials
 M = {
-    'wood': pbr('wood', 'fine_grained_wood', 8.0, tint='#c98a5a'),
-    'woodDark': pbr('woodDark', 'fine_grained_wood', 4.0, tint='#6e4a30'),
-    'grass': pbr('grass', 'grass_ground', 4.0, tint=(0.36, 0.62, 0.17), mono=True),
-    'grassDeep': pbr('grassDeep', 'leafy_grass', 4.0, tint=(0.26, 0.48, 0.12), mono=True),
-    'pave': pbr('pave', 'concrete_pavement', 3.0, tint='#fff4e2'),
-    'asphalt': pbr('asphalt', 'asphalt_02', 3.0, tint='#b8b0a8'),
-    'gravel': pbr('gravel', 'gravel', 1.6, tint='#d8ccc0'),
-    'roofTeal': pbr('roofTeal', 'corrugated_iron_02', 1.8, tint=(0.25, 0.85, 0.75), mono=True),
-    'plaster': pbr('plaster', 'painted_plaster_wall', 4.0, tint='#fff2dc'),
-    'plasterDeep': pbr('plasterDeep', 'painted_plaster_wall', 4.0, tint='#f3c9a0'),
-    'lineWhite': mat('lineWhite', '#f7f2e6', 0.6),
-    'concrete': pbr('concrete', 'brushed_concrete', 5.0, tint='#f4eee6'),
-    'concreteDark': pbr('concreteDark', 'brushed_concrete', 5.0, tint='#c8bdb0'),
-    'steel': mat('steel', '#a9adb3', 0.3, 0.9),
-    'rail': mat('rail', '#6c6f73', 0.25, 1.0),
-    'trainWhite': mat('trainWhite', '#f6f3ec', 0.25),
-    'sun': mat('sunPaint', PAL['sun'], 0.35),
-    'sunDeep': mat('sunDeepPaint', PAL['sunDeep'], 0.35),
-    'teal': mat('tealPaint', PAL['teal'], 0.4),
-    'tomato': mat('tomatoPaint', PAL['tomato'], 0.4),
-    'plum': mat('plumPaint', PAL['plum'], 0.4),
-    'ink': mat('ink', PAL['ink'], 0.5),
-    'cream': mat('cream', PAL['cream'], 0.6),
-    'glass': mat('glass', '#2a3f4a', 0.08, 0.0),
-    'glassLit': mat('glassLit', '#ffe2a6', 0.3, emit=1.2),
-    'headlight': mat('headlight', '#fff6d8', 0.2, emit=6.0),
-    'rubber': mat('rubber', '#222222', 0.8),
-    'kraft': mat('kraft', '#c49a6c', 0.85),
-    'kraftDark': mat('kraftDark', '#a87d52', 0.85),
-    'brick': pbr('brick', 'brick_wall_001', 2.6, tint=(1.15, 1.05, 1.0)),
-    'trunk': mat('trunk', '#6b4a30', 0.9),
-    'leaf1': mat('leaf1', '#5f9e45', 0.8),
-    'leaf2': mat('leaf2', '#7bb24f', 0.8),
-    'leaf3': mat('leaf3', '#4a8a3c', 0.8),
-    'lamp': mat('lampGlow', '#ffd98a', 0.3, emit=8.0),
-    'white': mat('white', '#ffffff', 0.5),
-    'frame': mat('frame', '#f4efe6', 0.4),
+    'wood': pbr('wood', 'fine_grained_wood', 8.0, tint='#b98a62'),
+    'woodDark': pbr('woodDark', 'fine_grained_wood', 4.0, tint='#5d4634'),
+    'grass': pbr('grass', 'grass_ground', 4.0, tint=(0.24, 0.36, 0.13), mono=True),
+    'grassDeep': pbr('grassDeep', 'leafy_grass', 4.0, tint=(0.18, 0.3, 0.1), mono=True),
+    'pave': pbr('pave', 'square_concrete_pavers', 4.0, tint=(0.62, 0.6, 0.57), mono=True),
+    'asphalt': pbr('asphalt', 'asphalt_02', 4.0, tint='#8d8c8c'),
+    'gravel': pbr('gravel', 'gravel', 1.6, tint='#a9a29a'),
+    'roofTeal': pbr('roofTeal', 'corrugated_iron_02', 1.8, tint=(0.2, 0.42, 0.4), mono=True),
+    'plaster': pbr('plaster', 'painted_plaster_wall', 4.0, tint='#e9e2d6'),
+    'plasterDeep': pbr('plasterDeep', 'painted_plaster_wall', 4.0, tint='#cdb79f'),
+    'cladding': pbr('cladding', 'exterior_wall_cladding_03', 4.0, tint='#f2efe9'),
+    'facadeTile': pbr('facadeTile', 'rectangular_facade_tiles', 3.0, tint=(1.5, 1.4, 1.3)),
+    'lineWhite': mat('lineWhite', '#d9d7d0', 0.55),
+    'concrete': pbr('concrete', 'brushed_concrete', 6.0, tint=(0.98, 0.96, 0.92), mono=True),
+    'concreteDark': pbr('concreteDark', 'brushed_concrete', 5.0, tint=(0.62, 0.61, 0.59), mono=True),
+    'quay': pbr('quay', 'brushed_concrete', 6.0, tint=(0.62, 0.6, 0.57), mono=True),
+    'quayCap': mat('quayCap', '#a29d94', 0.75),
+    'concreteSleeper': mat('concreteSleeper', '#8f8b84', 0.85),
+    'granite': mat('granite', '#4a4b4e', 0.35),
+    'tactile': mat('tactile', '#c99a2e', 0.7),
+    'steel': mat('steel', '#a9adb3', 0.32, 0.9),
+    'steelDark': mat('steelDark', '#33373c', 0.45, 0.6),
+    'rail': mat('rail', '#c3c6ca', 0.16, 1.0),
+    'railSide': mat('railSide', '#5b463a', 0.7, 0.4),
+    'insulator': mat('insulator', '#7a4a3a', 0.25),
+    # the train
+    'trainWhite': mat('trainWhite', '#d3d6da', 0.3, 0.7),
+    'trainDark': mat('trainDark', '#14181d', 0.18, 0.3),
+    'cabGlass': mat('cabGlass', '#0a0e13', 0.05, 0.2),
+    'liveryTeal': mat('liveryTeal', '#0d7a72', 0.3, 0.3),
+    'liveryAmber': mat('liveryAmber', '#e0a126', 0.3, 0.2),
+    'doorGrey': mat('doorGrey', '#b4b9bf', 0.32, 0.7),
+    'cabin': mat('cabin', '#d9dad6', 0.5, emit=0.3),
+    'cabinFloor': mat('cabinFloor', '#5a6068', 0.55, emit=0.14),
+    'cabinLight': mat('cabinLight', '#fff4df', 0.4, emit=1.2),
+    'cabinGlass': mat('cabinGlass', '#9fb6bd', 0.1, 0.0),
+    'seat': mat('seat', '#1c7f86', 0.5, emit=0.2),
+    'skin': mat('skin', '#8a5f45', 0.7),
+    'cloth0': mat('cloth0', '#2a2f3a', 0.9),
+    'cloth1': mat('cloth1', '#a4483a', 0.9),
+    'cloth2': mat('cloth2', '#d8d2c6', 0.9),
+    'cloth3': mat('cloth3', '#3f6488', 0.9),
+    'tailLight': mat('tailLight', '#ff2b1c', 0.3, emit=2.0),
+    'destLed': mat('destLed', '#ffb340', 0.4, emit=2.5),
+    # signs, screens and lights
+    'signDark': mat('signDark', '#15191f', 0.35, 0.2),
+    'signText': mat('signText', '#f4f5f2', 0.4, emit=0.5),
+    'signRed': mat('signRed', '#d23a2a', 0.35, emit=0.3),
+    'screenLit': mat('screenLit', '#8fc4d8', 0.2, emit=0.7),
+    'ledWarm': mat('ledWarm', '#ffdfae', 0.4, emit=0.8),
+    # buildings
+    'window': mat('window', '#1d262d', 0.08, 0.0),
+    'glassClear': mat('glassClear', '#b9ccd2', 0.05, 0.0),
+    'balconyGlass': mat('balconyGlass', '#7f989f', 0.08, 0.0),
+    'claddingDark': mat('claddingDark', '#3a3f45', 0.5, 0.4),
+    'spandrel': mat('spandrel', '#27303a', 0.15, 0.5),
+    'canopyMetal': mat('canopyMetal', '#c4c9cd', 0.35, 0.6),
+    'canopyUnder': mat('canopyUnder', '#e7e5df', 0.6),
+    'roofFelt': mat('roofFelt', '#6c6a66', 0.95),
+    'solar': mat('solar', '#121c33', 0.12, 0.4),
+    'soil': mat('soil', '#5a3f2c', 0.95),
+    # paints, toned down to what a city wears
+    'sun': mat('sunPaint', '#d9a02f', 0.42),
+    'sunDeep': mat('sunDeepPaint', '#c98a1f', 0.42),
+    'teal': mat('tealPaint', '#12837a', 0.42),
+    'tomato': mat('tomatoPaint', '#c9482f', 0.42),
+    'plum': mat('plumPaint', '#62489f', 0.42),
+    'ink': mat('ink', '#24262a', 0.45, 0.3),
+    'cream': mat('cream', '#e6dfd0', 0.6),
+    'glass': mat('glass', '#1f2c34', 0.06, 0.0),
+    'glassLit': mat('glassLit', '#ffe2a6', 0.12, emit=1.2),
+    'headlight': mat('headlight', '#f4f7ff', 0.2, emit=3.0),
+    'rubber': mat('rubber', '#1b1c1e', 0.8),
+    'kraft': mat('kraft', '#b08d66', 0.85),
+    'kraftDark': mat('kraftDark', '#957049', 0.85),
+    'brick': pbr('brick', 'brick_wall_001', 2.6, tint=(0.95, 0.82, 0.76)),
+    'trunk': mat('trunk', '#4b3a2c', 0.95),
+    'leaf1': mat('leaf1', '#4c6b33', 0.85),
+    'leaf2': mat('leaf2', '#5f7f3d', 0.85),
+    'leaf3': mat('leaf3', '#3d5a2e', 0.85),
+    'lamp': mat('lampGlow', '#ffd98a', 0.3, emit=5.0),
+    'streetLed': mat('streetLed', '#ffd9a0', 0.3, emit=1.0),
+    'white': mat('white', '#eceae4', 0.5),
+    'frame': mat('frame', '#cfccc4', 0.45),
     'tank': mat('tank', '#1e2022', 0.45),
-    'awningStripe': mat('awningStripe', '#fdf6e3', 0.7),
+    'awningStripe': mat('awningStripe', '#e2dccb', 0.7),
     'belt': mat('belt', '#2f3236', 0.6),
-    'doorGrey': mat('doorGrey', '#c9cdd1', 0.3, 0.4),
 }
 # Procedural grain is for Blender renders only: glTF can't carry it, so web exports keep flat leaf colours.
 GRAIN = '--glb' not in sys.argv
@@ -381,214 +442,328 @@ def merge(objs, name):
 
 
 # ---------------------------------------------------------------- scene parts
-W, D = 64.0, 44.0  # diorama base size (x, y)
+W, D = 64.0, 44.0  # block size (x, y)
+DECK_Z = 6.0
+TRACK_Y = 2.6
+RAIL_Z = DECK_Z + 0.95     # top of the rails
+PLAT_Z = RAIL_Z + 0.7      # the platform, level with the train's floor
+STATION_X = -6.0
+PLAT_X = (STATION_X - 18.0, STATION_X + 18.0)
+PLAT_Y = (TRACK_Y + 1.14, TRACK_Y + 6.4)
 
 
 def build_base(yard=True):
-    objs = [box((W + 2, D + 2, 2.4), (0, 0, -1.2), M['wood'], bevel=0.35, segs=4, name='base_wood'),
-            box((W + 2.6, D + 2.6, 0.5), (0, 0, -2.2), M['woodDark'], bevel=0.2, name='base_foot'),
-            box((W, D, 0.3), (0, 0, 0.15), M['grass'], name='base_grass')]
-    # paved plaza in front of the station and the depot yard
-    objs.append(box((W, 6.5, 0.1), (0, -12.4, 0.35), M['pave'], name='sidewalk_front'))
-    objs.append(box((W, 3.0, 0.1), (0, -2.5, 0.35), M['pave'], name='sidewalk_back'))
+    """The ground: a stone quay round a block of lawn, with paved sidewalks."""
+    p = Parts('ground', M)
+    p.span(-W / 2 - 1, W / 2 + 1, -D / 2 - 1, D / 2 + 1, -2.4, -0.06, 'quay')
+    p.span(-W / 2 - 1.1, W / 2 + 1.1, -D / 2 - 1.1, -D / 2 - 0.1, -0.2, 0.34, 'quayCap', 0.05)
+    p.span(-W / 2, W / 2, -D / 2, D / 2, 0.0, 0.3, 'grass')
+    p.span(-W / 2, W / 2, -15.65, -11.6, 0.3, 0.42, 'pave')
+    p.span(-W / 2, W / 2, -3.4, 5.9, 0.3, 0.42, 'pave')   # paved right under the viaduct
     if yard:
-        objs.append(box((25, 15, 0.1), (17, 14.0, 0.35), M['pave'], name='depot_yard'))
-    # grass patches with a slightly different tone for variety
-    for i in range(14):
-        x, y = random.uniform(-30, 30), random.uniform(7, 20)
-        if -10 < x < 22:
-            continue
-        objs.append(box((random.uniform(2, 5), random.uniform(2, 4), 0.04), (x, y, 0.32), M['grassDeep'], name='grass_patch'))
-    return objs
+        p.span(4.5, 29.5, 6.5, 21.5, 0.3, 0.4, 'pave')
+    for k in range(32):  # railing along the quay
+        x = -W / 2 + 1 + k * 2
+        p.bar((x, -D / 2 - 0.55, 0.34), (x, -D / 2 - 0.55, 1.05), 0.07, 'steelDark')
+    for z in (0.72, 1.05):
+        p.bar((-W / 2, -D / 2 - 0.55, z), (W / 2, -D / 2 - 0.55, z), 0.06, 'steelDark')
+    return [p.build()]
 
 
 def build_road():
-    objs = [box((W, 8, 0.12), (0, -7.5, 0.36), M['asphalt'], name='road')]
+    p = Parts('road', M)
+    p.span(-W / 2, W / 2, -11.5, -3.5, 0.28, 0.42, 'asphalt')
+    z0, z1 = 0.42, 0.427
     for i in range(16):
         x = -W / 2 + 2 + i * 4
-        objs.append(box((2.0, 0.2, 0.02), (x, -7.5, 0.43), M['lineWhite'], name='road_dash'))
-    # zebra crossing by the station stairs
-    for i in range(7):
-        objs.append(box((0.55, 6.5, 0.02), (-4 + i * 1.1 - 3, -7.5, 0.43), M['lineWhite'], name='zebra'))
-    # kerbs
-    objs.append(box((W, 0.3, 0.25), (0, -11.6, 0.42), M['concrete'], name='kerb_front'))
-    objs.append(box((W, 0.3, 0.25), (0, -3.4, 0.42), M['concrete'], name='kerb_back'))
-    return objs
+        if not -11.5 < x < -2.5:
+            p.span(x - 1, x + 1, -7.56, -7.44, z0, z1, 'lineWhite')
+    for y in (-11.05, -3.95):
+        p.span(-W / 2, W / 2, y - 0.05, y + 0.05, z0, z1, 'lineWhite')
+    for i in range(8):  # zebra crossing in line with the welcome plaza, with stop lines
+        x = -10.15 + i * 0.9
+        p.span(x, x + 0.45, -10.9, -4.1, z0, z1, 'lineWhite')
+    p.span(-11.4, -11.15, -7.4, -4.1, z0, z1, 'lineWhite')
+    p.span(-2.6, -2.35, -10.9, -7.6, z0, z1, 'lineWhite')
+    for y in (-11.6, -3.4):  # kerbs, in lengths
+        for i in range(32):
+            x = -W / 2 + i * 2
+            p.span(x + 0.012, x + 1.988, y - 0.13, y + 0.13, 0.28, 0.5, 'concrete', 0.03)
+    for y in (-12.35, -2.9):  # tactile paving
+        p.span(-W / 2, W / 2, y - 0.17, y + 0.17, 0.42, 0.432, 'tactile')
+    for x in (-29, -15, 13, 25):  # gully grates
+        for k in range(6):
+            p.span(x + k * 0.11, x + k * 0.11 + 0.05, -11.42, -11.12, z0, z1 + 0.004, 'steelDark')
+    for x in (-12.6, -11.7, -2.0, -1.1):  # bollards by the crossing
+        for y in (-12.0, -3.05):
+            p.cyl(0.085, 0.75, (x, y, 0.8), 'steelDark', 12)
+            p.cyl(0.088, 0.07, (x, y, 1.08), 'lineWhite', 12)
+    return [p.build()]
 
 
-DECK_Z = 6.0
-TRACK_Y = 2.6
+# The viaduct's cross-section, (y from the track's middle, height): a concrete box girder with wings
+GIRDER = [(-1.25, 4.72), (1.25, 4.72), (1.75, 5.85), (3.0, 6.18), (3.0, 6.45), (-3.0, 6.45), (-3.0, 6.18), (-1.75, 5.85)]
+
+
+def pier(p, x, y=TRACK_Y):
+    """A round column that flares into a crosshead under the girder."""
+    p.cyl(1.15, 0.35, (x, y, 0.55), 'concreteDark', 32)
+    p.cyl(0.74, 3.0, (x, y, 2.1), 'concrete', 32)
+    rows = []
+    for t in (0, 0.25, 0.5, 0.75, 1.0):
+        k = t * t * (3 - 2 * t)
+        z = 3.6 + t * 0.62
+        rows.append([(x + 0.74 * math.cos(a) * (1 - 0.06 * k), y + (0.74 + 1.0 * k) * math.sin(a), z) for a in (i * math.tau / 32 for i in range(32))])
+    p.grid(rows, 'concrete', closed=True, flip=False)
+    p.cyl(0.74, 0.02, (x, y, 4.2), 'concrete', 32)
+    p.box((1.42, 3.5, 0.3), (x, y, 4.36), 'concrete', 0.06)
+    for e in (-0.85, 0.85):
+        p.box((0.5, 0.42, 0.2), (x, y + e, 4.6), 'rubber', 0.02)       # bearings
+    p.cyl(0.055, 5.0, (x + 0.6, y - 0.62, 2.9), 'steel', 8)             # drainpipe
 
 
 def build_viaduct():
-    objs = []
-    objs.append(box((W, 6.0, 0.9), (0, TRACK_Y, DECK_Z), M['concrete'], bevel=0.12, name='deck'))
-    objs.append(box((W, 0.35, 0.8), (0, TRACK_Y - 2.85, DECK_Z + 0.75), M['concreteDark'], bevel=0.06, name='parapet_front'))
-    objs.append(box((W, 0.35, 0.8), (0, TRACK_Y + 2.85, DECK_Z + 0.75), M['concreteDark'], bevel=0.06, name='parapet_back'))
-    for i in range(9):
-        x = -W / 2 + 4 + i * 7.0
-        objs.append(box((1.3, 2.4, DECK_Z - 0.3), (x, TRACK_Y, (DECK_Z - 0.3) / 2 + 0.3), M['concrete'], bevel=0.15, name='pier'))
-        objs.append(box((2.0, 5.2, 0.6), (x, TRACK_Y, DECK_Z - 0.7), M['concreteDark'], bevel=0.1, name='pier_cap'))
-    # ballast, sleepers and two rails
-    objs.append(box((W, 3.0, 0.2), (0, TRACK_Y, DECK_Z + 0.55), M['gravel'], name='ballast'))
-    for i in range(int(W / 0.9)):
-        x = -W / 2 + 0.45 + i * 0.9
-        objs.append(box((0.35, 2.6, 0.12), (x, TRACK_Y, DECK_Z + 0.71), M['woodDark'], name='sleeper'))
-    for dy in (-0.72, 0.72):
-        objs.append(box((W, 0.14, 0.18), (0, TRACK_Y + dy, DECK_Z + 0.86), M['rail'], name='rail'))
-    # catenary masts
-    for i in range(5):
-        x = -W / 2 + 6 + i * 13
-        objs.append(cyl(0.12, 4.2, (x, TRACK_Y + 2.4, DECK_Z + 2.6), M['steel'], verts=12, name='mast'))
-        objs.append(box((0.15, 2.6, 0.15), (x, TRACK_Y + 1.2, DECK_Z + 4.5), M['steel'], name='mast_arm'))
-    objs.append(cyl(0.03, W, (0, TRACK_Y, DECK_Z + 4.4), M['rail'], verts=6, rot=(0, math.radians(90), 0), name='wire'))
-    return objs
-
-
-STATION_X = -6.0
+    p = Parts('viaduct', M)
+    x0, x1 = -W / 2, W / 2
+    joints = [-32.0, -28.0, -14.0, 0.0, 14.0, 28.0, 32.0]
+    for a, b in zip(joints, joints[1:]):  # spans between the piers, with open joints
+        p.sweep(GIRDER, a + (0.03 if a > x0 else 0), b - (0.03 if b < x1 else 0), 'concrete', y=TRACK_Y, caps=True)
+    for x in (-28, -14, 0, 14, 28):
+        pier(p, x)
+    for y, inner in ((TRACK_Y - 2.85, 1), (TRACK_Y + 2.85, -1)):  # parapets in panels
+        n = 18
+        for i in range(n):
+            a, b = x0 + i * W / n, x0 + (i + 1) * W / n
+            if inner < 0 and PLAT_X[0] - 1 < (a + b) / 2 < PLAT_X[1] + 1:
+                continue  # the platform stands here
+            p.span(a + 0.012, b - 0.012, y - 0.13, y + 0.13, 6.45, 7.18, 'concreteDark', 0.025)
+            p.span(a + 0.3, b - 0.3, y - inner * 0.13 - 0.012, y - inner * 0.13 + 0.012, 6.62, 7.02, 'concrete')
+            p.bar((a + 0.1, y, 7.18), (a + 0.1, y, 7.46), 0.05, 'steel', 6)
+        if inner > 0:
+            p.span(x0, x1, y - 0.17, y + 0.17, 7.18, 7.24, 'concrete')
+            p.bar((x0, y, 7.46), (x1, y, 7.46), 0.06, 'steel', 6)
+    p.span(x0, x1, TRACK_Y - 2.55, TRACK_Y - 2.05, 6.45, 6.6, 'concreteDark')  # cable duct
+    p.span(x0, x1, TRACK_Y - 1.5, TRACK_Y + 1.5, 6.4, 6.66, 'gravel')
+    for i in range(int(W / 0.8)):  # concrete sleepers with their clips
+        x = x0 + 0.4 + i * 0.8
+        p.box((0.3, 2.3, 0.16), (x, TRACK_Y, 6.69), 'concreteSleeper', 0.03)
+        for r in (-0.72, 0.72):
+            p.box((0.16, 0.34, 0.03), (x, TRACK_Y + r, 6.785), 'steelDark')
+    for r in (-0.72, 0.72):  # rails with a foot, a web and a worn head
+        y = TRACK_Y + r
+        p.span(x0, x1, y - 0.1, y + 0.1, 6.78, 6.81, 'railSide')
+        p.span(x0, x1, y - 0.02, y + 0.02, 6.81, 6.89, 'railSide')
+        p.span(x0, x1, y - 0.05, y + 0.05, 6.89, 6.945, 'railSide')
+        p.span(x0, x1, y - 0.04, y + 0.04, 6.945, RAIL_Z, 'rail')
+    # overhead line: masts, a cantilever each, the contact wire and the wire that carries it
+    wire, carry = RAIL_Z + 3.66, RAIL_Z + 4.5
+    masts = (-28, -13, 1, 15, 28)
+    for x in masts:
+        on_platform = PLAT_X[0] < x < PLAT_X[1]
+        y = TRACK_Y + 2.72
+        if on_platform:
+            continue
+        p.box((0.2, 0.2, 5.0), (x, y, 6.45 + 2.5), 'steel', 0.02)
+        p.box((0.42, 0.42, 0.08), (x, y, 6.5), 'steelDark')
+        p.bar((x, y, carry), (x, TRACK_Y, carry), 0.07, 'steel', 6)
+        p.bar((x, y, wire + 0.25), (x, TRACK_Y - 0.3, wire + 0.18), 0.06, 'steel', 6)
+        p.bar((x, y, wire + 0.25), (x, TRACK_Y + 0.4, carry), 0.05, 'steel', 6)
+        p.cyl(0.06, 0.24, (x, y - 0.25, carry), 'insulator', 10, rot=(90, 0, 0))
+        p.cyl(0.06, 0.24, (x, y - 0.25, wire + 0.24), 'insulator', 10, rot=(90, 0, 0))
+    p.bar((x0, TRACK_Y, wire), (x1, TRACK_Y, wire), 0.026, 'steelDark')
+    p.bar((x0, TRACK_Y, carry), (x1, TRACK_Y, carry), 0.026, 'steelDark')
+    for i in range(32):
+        x = x0 + 1 + i * 2
+        p.bar((x, TRACK_Y, wire), (x, TRACK_Y, carry), 0.014, 'steelDark')
+    return [p.build()]
 
 
 def station_signs(no, name, colour='teal'):
-    """The hanging platform sign and the big roof sign, in the district's colour."""
+    """The station's name on the canopy, on the platform and over the concourse."""
+    p = Parts('signs', M)
     objs = []
-    px, py = STATION_X, TRACK_Y + 4.6
-    plat_z = DECK_Z + 0.95
-    board, ink = M[colour], (M['ink'] if colour == 'sun' else M['white'])
-    sx, sy, sz = px - 6, py - 1.2, plat_z + 2.85
-    for ex in (-1.6, 1.6):
-        objs.append(cyl(0.03, 0.6, (sx + ex, sy, sz + 0.65), M['rail'], verts=6, name='sign_wire'))
-    objs.append(box((4.6, 0.18, 0.95), (sx, sy, sz), board, bevel=0.08, name='sign_board'))
-    objs.append(text(f'{no}  {name}', (sx, sy - 0.1, sz), 0.48, ink, name='sign_text'))
-    objs.append(text(f'{no}  {name}', (sx, sy + 0.1, sz), 0.48, ink, rot=(math.radians(90), 0, math.radians(180)), name='sign_text_back'))
-    objs.append(box((9.0, 0.3, 1.5), (px, py - 1.2, plat_z + 5.0), board, bevel=0.1, name='roof_sign'))
-    objs.append(text(f'{no} · {name}', (px, py - 1.4, plat_z + 5.0), 0.85, ink, name='roof_sign_text'))
-    for ex in (-3.5, 3.5):
-        objs.append(box((0.15, 0.15, 1.2), (px + ex, py - 0.9, plat_z + 4.1), M['ink'], name='roof_sign_post'))
-    return objs
+    accent = M[colour]
+    zc = PLAT_Z + 4.55
+    p.box((9.6, 0.22, 1.15), (STATION_X, PLAT_Y[0] + 0.25, zc), 'signDark', 0.04)
+    p.box((9.6, 0.24, 0.1), (STATION_X, PLAT_Y[0] + 0.25, zc - 0.55), accent)
+    for x in (-3.6, 3.6):
+        p.box((0.12, 0.5, 0.9), (STATION_X + x, PLAT_Y[0] + 0.5, zc - 0.5), 'steelDark')
+    objs.append(text(f'{no}   {name}', (STATION_X, PLAT_Y[0] + 0.13, zc + 0.05), 0.78, M['signText'], extrude=0.012, name='roof_sign_text'))
+    for x in (STATION_X - 11, STATION_X + 11):  # hanging name boards on the platform
+        for e in (-1.2, 1.2):
+            p.bar((x + e, PLAT_Y[0] + 1.6, PLAT_Z + 2.7), (x + e, PLAT_Y[0] + 1.6, PLAT_Z + 3.3), 0.04, 'steel', 6)
+        p.box((3.2, 0.14, 0.6), (x, PLAT_Y[0] + 1.6, PLAT_Z + 2.45), 'signDark', 0.03)
+        p.box((3.2, 0.15, 0.06), (x, PLAT_Y[0] + 1.6, PLAT_Z + 2.17), accent)
+        objs.append(text(name, (x, PLAT_Y[0] + 1.52, PLAT_Z + 2.47), 0.34, M['signText'], extrude=0.006, name='sign_text'))
+    return [p.build()] + objs
 
 
 def station_canopy(style='tilt', roof='sun', fascia='sunDeep', tower='roofTeal'):
-    """The platform roof and the entrance tower's roof: the parts that give each station its own look.
-    style 'tilt' is a sloping slab, 'vault' a barrel vault, 'gable' a pitched roof."""
-    objs = []
-    px, py = STATION_X, TRACK_Y + 4.6
-    plat_z = DECK_Z + 0.95
-    if style == 'tilt':
-        objs.append(box((25, 5.2, 0.3), (px, py - 0.4, plat_z + 3.75), M[roof], bevel=0.12, segs=4, rot=(math.radians(-8), 0, 0), name='canopy_roof'))
-        objs.append(box((25.2, 0.2, 0.55), (px, py - 3.0, plat_z + 3.35), M[fascia], bevel=0.05, name='canopy_fascia'))
-    elif style == 'vault':
-        # half a cylinder along the platform, its ends trimmed with a rim
-        v = cyl(2.9, 25, (px, py - 0.4, plat_z + 3.55), M[roof], verts=40, rot=(0, math.radians(90), 0), name='canopy_vault')
-        v.scale = (1, 1, 1)
-        cut = box((26, 6.2, 3.2), (px, py - 0.4, plat_z + 3.55 - 1.6), name='vault_cut')
-        bm = v.modifiers.new('half', 'BOOLEAN')
-        bm.operation, bm.object = 'DIFFERENCE', cut
-        bpy.context.view_layer.objects.active = v
-        bpy.ops.object.modifier_apply(modifier=bm.name)
-        bpy.data.objects.remove(cut, do_unlink=True)
-        v.scale = (0.42, 1, 1)  # local x is world up once the cylinder lies along the platform
-        objs.append(v)
-        for dx in (-12.55, 12.55):
-            objs.append(box((0.25, 5.9, 0.35), (px + dx, py - 0.4, plat_z + 3.65), M[fascia], name='vault_rim'))
-        objs.append(box((25.2, 0.25, 0.3), (px, py - 3.25, plat_z + 3.6), M[fascia], name='canopy_fascia'))
-    else:  # gable
-        for s_, dy in ((1, -1.35), (-1, 1.35)):
-            objs.append(box((25, 3.0, 0.25), (px, py - 0.4 + dy, plat_z + 3.85), M[roof], bevel=0.06, rot=(math.radians(18 * s_), 0, 0), name='canopy_gable'))
-        objs.append(box((25.4, 0.3, 0.3), (px, py - 0.4, plat_z + 4.3), M[fascia], name='canopy_ridge'))
-        objs.append(box((25.2, 0.2, 0.45), (px, py - 3.25, plat_z + 3.35), M[fascia], name='canopy_fascia'))
-    ex, ey = px + 15.5, TRACK_Y - 5.0
-    objs.append(box((5.4, 4.8, 0.5), (ex, ey, DECK_Z + 1.5), M[tower], bevel=0.1, name='entrance_roof'))
-    return objs
+    """The platform roof: steel ribs under a white metal skin. style 'vault' is one curve, 'gable' a pitched
+    roof, 'tilt' a butterfly. The station's own colour runs along the edge."""
+    p = Parts('canopy', M)
+    x0, x1 = PLAT_X[0] - 0.4, PLAT_X[1] + 0.4
+    y0, y1 = PLAT_Y[0] - 0.1, PLAT_Y[1] + 0.35
+    base = PLAT_Z + 3.35
+    n = 18
+    ys = [y0 + (y1 - y0) * i / n for i in range(n + 1)]
+    shape = {
+        'vault': lambda t: 1.15 * math.sin(math.pi * (0.12 + 0.76 * t)) - 0.4,
+        'gable': lambda t: 0.95 * (1 - abs(2 * t - 1)),
+        'tilt': lambda t: 0.75 * (abs(t - 0.62) / 0.62) ** 1.15,
+    }[style]
+    top = [(y, base + shape(i / n) + 0.1) for i, y in enumerate(ys)]
+    under = [(y, z - 0.1) for y, z in top]
+    p.grid([[(x, y, z) for y, z in reversed(top)] for x in (x0, x1)], 'canopyMetal', smooth=style == 'vault')
+    p.grid([[(x, y, z) for y, z in under] for x in (x0, x1)], 'canopyUnder', smooth=style == 'vault')
+    for k in range(37):  # standing seams
+        x = x0 + (x1 - x0) * k / 36
+        for (ya, za), (yb, zb) in zip(top[::3], top[3::3]):
+            p.bar((x, ya, za + 0.015), (x, yb, zb + 0.015), 0.045, 'canopyMetal')
+    for y, z in (top[0], top[-1]):
+        p.span(x0 - 0.02, x1 + 0.02, y - 0.05, y + 0.05, z - 0.26, z + 0.06, M[fascia] if y == top[0][0] else 'steelDark')
+    for x in (x0, x1):
+        for (ya, za), (yb, zb) in zip(top[::2], top[2::2]):
+            p.bar((x, ya, za - 0.1), (x, yb, zb - 0.1), 0.2, 'steelDark')
+    cy = PLAT_Y[0] + 3.35
+    for k in range(9):  # a column and a pair of arms every 4.4 units
+        x = PLAT_X[0] + 0.9 + k * (PLAT_X[1] - PLAT_X[0] - 1.8) / 8
+        p.cyl(0.11, 3.0, (x, cy, PLAT_Z + 1.5), 'steelDark', 16)
+        p.cyl(0.2, 0.08, (x, cy, PLAT_Z + 0.04), 'steel', 16)
+        for (ya, za), (yb, zb) in zip(under[::2], under[2::2]):
+            p.bar((x, ya, za - 0.05), (x, yb, zb - 0.05), 0.13, 'steelDark')
+        for i in (4, 13):
+            p.bar((x, cy, PLAT_Z + 2.5), (x, under[i][0], under[i][1] - 0.08), 0.09, 'steelDark', 6)
+    for i in (3, 11):  # light lines under the roof
+        y, z = under[i]
+        for k in range(12):
+            a = x0 + 0.9 + k * (x1 - x0 - 1.4) / 12
+            p.span(a, a + 2.4, y - 0.06, y + 0.06, z - 0.16, z - 0.12, 'ledWarm')
+    return [p.build()]
+
+
+def glass_front(p, x0, x1, y, z0, z1, step, m='glassLit', frame='steelDark', s=-1):
+    """A glazed wall facing -y (s=-1) or +y: panes between slim posts, each pane its own."""
+    n = max(1, round((x1 - x0) / step))
+    w = (x1 - x0) / n
+    for i in range(n):
+        a, b = x0 + i * w + 0.03, x0 + (i + 1) * w - 0.03
+        q = [(a, y, z0), (b, y, z0), (b, y, z1), (a, y, z1)]
+        p.quad(*(q if s < 0 else q[::-1]), m)
+    for i in range(n + 1):
+        x = x0 + i * w
+        p.span(x - 0.035, x + 0.035, y - 0.08, y + 0.06, z0, z1, frame)
+    for z in (z0, z1):
+        p.span(x0, x1, y - 0.09, y + 0.06, z - 0.05, z + 0.05, frame)
 
 
 def build_station(signs=('02', 'AKRIVIA', 'teal'), canopy=True):
+    """A platform level with the train, a glazed concourse slung under the viaduct, and a glass hall with
+    stairs and escalators down to the street."""
+    p = Parts('station', M)
+    (px0, px1), (py0, py1) = PLAT_X, PLAT_Y
+    # platform: slab, nosing, tactile strip, granite floor
+    p.span(px0, px1, py0, py1, 6.45, PLAT_Z - 0.06, 'concrete')
+    p.span(px0, px1, py0 - 0.05, py0 + 0.3, PLAT_Z - 0.1, PLAT_Z, 'concreteDark', 0.02)
+    p.span(px0, px1, py0 + 0.3, py1, PLAT_Z - 0.06, PLAT_Z, 'granite')
+    p.span(px0, px1, py0 + 0.42, py0 + 0.8, PLAT_Z, PLAT_Z + 0.012, 'tactile')
+    # its glass back wall, with advertising light boxes between the panes
+    glass_front(p, px0, px1, py1 - 0.12, PLAT_Z + 0.5, PLAT_Z + 2.7, 2.0, 'glassClear')
+    p.span(px0, px1, py1 - 0.2, py1, PLAT_Z, PLAT_Z + 0.5, 'granite')
+    for x in (px0, px1):
+        p.span(x - 0.05, x + 0.05, py0 + 1.0, py1, PLAT_Z, PLAT_Z + 1.1, 'glassClear')
+        p.bar((x, py0 + 1.0, PLAT_Z + 1.12), (x, py1, PLAT_Z + 1.12), 0.07, 'steel', 6)
+    for x in (px0 + 7, px0 + 14.5, px0 + 21.5, px0 + 29):  # seats, in rows of four
+        for k in range(4):
+            sx = x + k * 0.52 - 0.8
+            p.box((0.46, 0.44, 0.05), (sx, py1 - 0.75, PLAT_Z + 0.46), 'steel', 0.02)
+            p.box((0.46, 0.05, 0.42), (sx, py1 - 0.52, PLAT_Z + 0.72), 'steel', 0.02, rot=(-10, 0, 0))
+        p.span(x - 1.05, x + 1.05, py1 - 0.8, py1 - 0.7, PLAT_Z + 0.36, PLAT_Z + 0.42, 'steelDark')
+        for e in (-0.8, 0.8):
+            p.span(x + e - 0.03, x + e + 0.03, py1 - 0.95, py1 - 0.55, PLAT_Z, PLAT_Z + 0.38, 'steelDark')
+    for x in (px0 + 3.5, px0 + 18, px0 + 32.5):  # information pillars
+        p.box((0.95, 0.24, 2.05), (x, py1 - 1.5, PLAT_Z + 1.03), 'signDark', 0.03)
+        p.box((0.78, 0.02, 1.2), (x, py1 - 1.63, PLAT_Z + 1.35), 'screenLit')
+    for x in (-22, -12, 0, 10):  # what carries the platform behind the girder
+        p.cyl(0.42, 5.9, (x, py1 - 0.8, 3.4), 'concrete', 24)
+        p.box((1.0, 3.2, 0.5), (x, py1 - 1.9, 6.2), 'concrete', 0.06)
+    # concourse under the tracks
+    cx0, cx1, cy0, cy1 = -23.0, 11.0, -0.5, py1 - 0.2
+    p.span(cx0, cx1, cy0 - 0.12, cy1, 3.0, 3.26, 'concrete')
+    p.span(cx0, cx1, cy0 - 0.02, cy0 + 0.25, 5.25, 6.2, 'claddingDark')
+    p.span(cx0, cx1, cy1 - 0.2, cy1, 3.26, 6.2, 'claddingDark')
+    for x in (cx0, cx1):
+        p.span(x - 0.06, x + 0.06, cy0, cy1, 3.26, 6.2, 'claddingDark')
+    glass_front(p, cx0, cx1, cy0, 3.3, 5.22, 1.7, 'glassLit')
+    p.span(cx0 - 0.1, cx1 + 0.1, cy0 - 0.5, cy0, 5.28, 5.38, 'steelDark')               # brow, with a light line
+    p.span(cx0 + 0.2, cx1 - 0.2, cy0 - 0.34, cy0 - 0.26, 5.25, 5.28, 'ledWarm')
+    for k in range(12):  # downlights over the sidewalk
+        p.cyl(0.13, 0.03, (cx0 + 1.6 + k * 2.8, 1.2, 2.985), 'ledWarm', 14)
+    # stair hall: posts, roof, glass, a flight of steps between two escalators
+    hx0, hx1, hy0, hy1, top = 5.4, 14.2, -3.55, -0.62, 6.0
+    for x in (hx0, 8.3, 11.2, hx1):
+        for y in (hy0, hy1):
+            p.span(x - 0.07, x + 0.07, y - 0.07, y + 0.07, 0.42, top, 'steelDark')
+        p.span(x - 0.06, x + 0.06, hy0, hy1, top - 0.22, top, 'steelDark')
+    p.span(hx0 - 0.4, hx1 + 0.9, hy0 - 0.35, hy1 + 0.1, top, top + 0.12, 'canopyMetal')
+    p.span(hx0 - 0.42, hx1 + 0.92, hy0 - 0.37, hy0 - 0.3, top - 0.12, top + 0.16, 'steelDark')
+    p.span(hx1 + 0.86, hx1 + 0.93, hy0 - 0.37, hy1 + 0.1, top - 0.12, top + 0.16, 'steelDark')
+    for y in (hy0 + 0.6, hy1 - 0.6):
+        p.span(hx0 + 0.3, hx1 + 0.5, y - 0.05, y + 0.05, top - 0.04, top - 0.01, 'ledWarm')
+    glass_front(p, hx0, hx1, hy0, 0.7, top - 0.15, 1.46, 'glassClear')
+    p.span(hx0, hx1, hy0 - 0.1, hy0 + 0.1, 0.42, 0.7, 'granite')
+    p.span(hx0 - 0.03, hx0 + 0.03, hy0, hy1, 0.7, top - 0.15, 'glassClear')
+    lo, hi, xa, xb = 0.42, 3.26, 13.0, 8.3
+    p.span(hx0, xb, hy0 + 0.1, hy1, hi - 0.22, hi, 'granite')                        # landing
+    n = 15
+    for i in range(n):  # stairs
+        a = xa + (xb - xa) * i / n
+        z = lo + (hi - lo) * (i + 1) / n
+        p.span(a, a + (xb - xa) / n, -2.5, -1.65, z - 0.32, z, 'granite')
+    for y in (-3.0, -1.12):  # escalators
+        p.bar((xa + 0.5, y, lo + 0.05), (xa, y, lo + 0.1), 0.3, 'steelDark')
+        for i in range(22):
+            t = i / 22
+            p.box((0.23, 0.62, 0.12), (xa + (xb - xa) * (t + 0.02), y, lo + (hi - lo) * t + 0.12), 'steelDark')
+        for e in (-0.38, 0.38):
+            a, b = (xa + 0.5, y + e, lo + 0.1), (xb - 0.4, y + e, hi)
+            q = [(xa, y + e, lo + 0.1), (xb, y + e, hi + 0.05), (xb, y + e, hi + 0.8), (xa, y + e, lo + 0.85)]
+            p.quad(*q, 'glassClear')
+            p.bar((xa, y + e, lo + 0.88), (xb, y + e, hi + 0.83), 0.08, 'rubber', 6)
+            p.bar((xa, y + e, lo + 0.02), (xb, y + e, hi - 0.02), 0.2, 'steel')
     objs = []
-    px, py = STATION_X, TRACK_Y + 4.6  # platform sits behind the track, so the train faces the street
-    plat_z = DECK_Z + 0.95
-    objs.append(box((26, 3.4, 1.2), (px, py, DECK_Z + 0.35), M['concrete'], bevel=0.08, name='platform'))
-    objs.append(box((26, 0.35, 0.04), (px, py - 1.45, plat_z), M['sun'], name='platform_edge_line'))
-    # platform supports
-    for dx in (-11, -3.5, 3.5, 11):
-        objs.append(box((1.0, 1.4, DECK_Z), (px + dx, py + 0.4, DECK_Z / 2), M['concrete'], bevel=0.12, name='platform_pier'))
-    # canopy: columns and a curved turmeric roof
-    for dx in (-10, -5, 0, 5, 10):
-        objs.append(cyl(0.16, 3.6, (px + dx, py + 0.9, plat_z + 1.8), M['ink'], verts=16, name='canopy_col'))
+    # the entrance sign on the hall's street side, and the M totem on the sidewalk
+    p.box((3.4, 0.16, 0.72), (hx0 + 5.9, hy0 - 0.42, top + 0.5), 'signDark', 0.03)
+    objs.append(text('METRO', (hx0 + 6.25, hy0 - 0.51, top + 0.5), 0.5, M['signText'], extrude=0.01, name='entrance_text'))
+    p.cyl(0.25, 0.03, (hx0 + 4.75, hy0 - 0.51, top + 0.5), 'signRed', 28, rot=(90, 0, 0))
+    objs.append(text('M', (hx0 + 4.75, hy0 - 0.53, top + 0.5), 0.34, M['signText'], extrude=0.008, name='entrance_m'))
+    tx, ty = 5.3, -12.75
+    p.box((0.7, 0.2, 4.4), (tx, ty, 2.6), 'signDark', 0.04)
+    p.box((0.72, 0.21, 0.08), (tx, ty, 3.75), 'steel')
+    p.cyl(0.29, 0.03, (tx, ty - 0.105, 4.32), 'signRed', 32, rot=(90, 0, 0))
+    objs.append(text('M', (tx, ty - 0.125, 4.32), 0.38, M['signText'], extrude=0.008, name='totem_m'))
+    objs.append(text('METRO', (tx, ty - 0.11, 3.42), 0.17, M['signText'], extrude=0.006, name='totem_text'))
+    p.box((0.5, 0.02, 1.5), (tx, ty - 0.105, 2.35), 'screenLit')
+    objs = [p.build()] + objs
     if canopy:
         objs += station_canopy()
-    # back wall with glass panes facing the street
-    objs.append(box((24, 0.25, 2.4), (px, py + 1.55, plat_z + 1.2), M['plaster'], name='platform_wall'))
-    for i in range(8):
-        objs.append(box((2.4, 0.08, 1.4), (px - 10.5 + i * 3, py + 1.4, plat_z + 1.3), M['glassLit'], name='wall_window'))
-    # benches
-    for dx in (-7.5, 2.5, 7.5):
-        objs.append(place('painted_wooden_bench', (px + dx, py + 0.6, plat_z), 180, s=1.7))
     if signs:
         objs += station_signs(*signs)
-    # entrance building at street level with stairs up
-    ex, ey = px + 15.5, TRACK_Y - 5.0
-    objs.append(box((5, 4.4, DECK_Z + 1.0), (ex, ey, (DECK_Z + 1.0) / 2 + 0.3), M['plaster'], bevel=0.12, name='entrance_block'))
-    objs.append(box((2.4, 0.1, 3.0), (ex, ey - 2.2, 1.85), M['glassLit'], name='entrance_door'))
-    objs.append(box((3.4, 0.25, 0.8), (ex, ey - 2.4, 4.0), M['sun'], bevel=0.05, name='entrance_sign'))
-    objs.append(text('METRO', (ex, ey - 2.56, 4.0), 0.62, M['ink'], name='entrance_text'))
-    # big round M totem on the plaza
-    objs.append(cyl(0.12, 4.0, (ex - 4.2, -12.0, 2.3), M['ink'], verts=12, name='totem_pole'))
-    objs.append(cyl(0.75, 0.2, (ex - 4.2, -12.0, 4.6), M['tomato'], verts=40, rot=(math.radians(90), 0, 0), name='totem_disc'))
-    objs.append(text('M', (ex - 4.2, -12.13, 4.6), 0.95, M['white'], name='totem_m'))
-    return objs
-
-
-def train_car(x0, length, is_lead_front=False, is_lead_back=False):
-    """One car, centred at x0 along +x, sitting on the rails."""
-    objs = []
-    z0 = DECK_Z + 0.95
-    body_h, body_w = 2.7, 2.6
-    zc = z0 + 0.55 + body_h / 2
-    body = box((length, body_w, body_h), (x0, TRACK_Y, zc), M['trainWhite'], bevel=0.45, segs=6, name='car_body')
-    objs.append(body)
-    # tapered nose for the lead ends
-    for flag, sgn in ((is_lead_front, 1), (is_lead_back, -1)):
-        if not flag:
-            continue
-        nose = sphere(1.0, (x0 + sgn * length / 2, TRACK_Y, zc - 0.1), M['trainWhite'], scale=(1.1, body_w / 2 - 0.02, body_h / 2 - 0.05), name='car_nose')
-        objs.append(nose)
-        objs.append(sphere(1.0, (x0 + sgn * (length / 2 + 0.25), TRACK_Y, zc + 0.35), M['glass'], scale=(0.85, body_w / 2 - 0.25, 0.6), name='windscreen'))
-        for dy in (-0.75, 0.75):
-            objs.append(sphere(0.13, (x0 + sgn * (length / 2 + 0.92), TRACK_Y + dy, zc - 0.55), M['headlight'], name='headlight'))
-    # livery: turmeric belt line, teal skirt
-    objs.append(box((length + 0.02, body_w + 0.04, 0.32), (x0, TRACK_Y, zc - 0.55), M['sun'], bevel=0.1, name='livery_stripe'))
-    objs.append(box((length - 0.2, body_w + 0.02, 0.4), (x0, TRACK_Y, z0 + 0.6), M['teal'], bevel=0.12, name='livery_skirt'))
-    # window band, both sides
-    for side in (-1, 1):
-        y = TRACK_Y + side * (body_w / 2 + 0.005)
-        # separate windows with white pillars between them, like a real car body
-        for wx in (-length / 2 + 1.0, -0.65, 0.65, length / 2 - 1.0):
-            objs.append(box((1.05, 0.06, 0.85), (x0 + wx, y, zc + 0.4), M['glass'], bevel=0.08, segs=3, name='window'))
-        for dx in (-length / 4, length / 4):
-            for ex in (-0.36, 0.36):  # double sliding doors: painted leaf, tall window in each
-                objs.append(box((0.68, 0.05, 2.0), (x0 + dx + ex, y, zc - 0.05), M['doorGrey'], bevel=0.04, name='door_leaf'))
-                objs.append(box((0.42, 0.07, 0.95), (x0 + dx + ex, y, zc + 0.35), M['glass'], bevel=0.06, name='door_window'))
-    # roof equipment
-    objs.append(box((length * 0.35, 1.3, 0.3), (x0, TRACK_Y, zc + body_h / 2 + 0.1), M['concreteDark'], bevel=0.08, name='roof_unit'))
-    # bogies
-    for dx in (-length / 2 + 2.0, length / 2 - 2.0):
-        objs.append(box((2.4, 2.0, 0.45), (x0 + dx, TRACK_Y, z0 + 0.38), M['rubber'], bevel=0.05, name='bogie'))
-        for wx in (-0.7, 0.7):
-            for dy in (-0.72, 0.72):
-                objs.append(cyl(0.32, 0.14, (x0 + dx + wx, TRACK_Y + dy, z0 + 0.3), M['steel'], verts=20, rot=(math.radians(90), 0, 0), name='wheel'))
     return objs
 
 
 def build_train():
     """Three cars, each its own group (Car0 at the back, Car2 leading), so the page can steer every car
-    around a curve on its own. Each car's group sits at the car's centre on the track."""
+    around a curve on its own. Each car's group sits at the car's centre on the track. See train.py."""
+    import train
     cars = {}
-    L, gap = 9.0, 0.6
-    xs = [STATION_X - (L + gap), STATION_X, STATION_X + (L + gap)]
-    for i, x in enumerate(xs):
-        objs = train_car(x, L, is_lead_front=(i == 2), is_lead_back=(i == 0))
-        if i < 2:  # the gangway to the next car rides on this car's front end
-            objs.append(box((gap + 0.3, 1.8, 2.2), (x + (L + gap) / 2, TRACK_Y, DECK_Z + 0.95 + 0.55 + 1.35), M['rubber'], bevel=0.1, name='gangway'))
+    for i in range(3):
+        x = STATION_X + (i - 1) * (train.LEN + train.GAP)
+        objs = train.car(M, i, i == 2, i == 0, text)
+        for o in objs:
+            o.location = o.location + Vector((x, TRACK_Y, RAIL_Z))
         cars[f'Car{i}'] = (objs, (x, TRACK_Y, 0.0))
+    bpy.context.view_layer.update()
     return cars
 
 
@@ -647,92 +822,169 @@ def build_depot():
     return objs
 
 
-def apartment(x, y, w, d, floors, wall, accent, shop, fire_escape=False):
-    """A Hyderabad-style apartment block: shops with awnings at street level, framed windows with sills,
-    floor ledges, balconies on the front, AC units on the sides, water tanks and a stair room on the roof."""
-    objs = []
-    z0, GF, FH = 0.3, 2.1, 1.5
-    H = GF + floors * FH
-    objs.append(box((w, d, H), (x, y, z0 + H / 2), wall, bevel=0.05, name='bld_wall'))
-    objs.append(box((w + 0.06, d + 0.06, GF), (x, y, z0 + GF / 2), M['concreteDark'], bevel=0.03, name='bld_plinth'))
-    for f in range(floors + 1):
-        objs.append(box((w + 0.18, d + 0.18, 0.1), (x, y, z0 + GF + f * FH), M['frame'], name='bld_ledge'))
-    # roof: slab, parapet, stair room, black water tanks on a stand, a dish
-    top = z0 + H
-    for (sx, sy, lx, ly) in ((0, -d / 2, w + 0.2, 0.15), (0, d / 2, w + 0.2, 0.15), (-w / 2, 0, 0.15, d + 0.2), (w / 2, 0, 0.15, d + 0.2)):
-        objs.append(box((lx, ly, 0.55), (x + sx, y + sy, top + 0.27), M['frame'], name='bld_parapet'))
-    objs.append(box((1.8, 1.6, 1.2), (x + w / 2 - 1.4, y + d / 2 - 1.2, top + 0.6), wall, bevel=0.04, name='bld_stair_room'))
-    objs.append(box((1.6, 1.2, 0.35), (x - w / 4, y + 0.6, top + 0.18), M['steel'], name='tank_stand'))
-    for k in (-0.4, 0.4):
-        objs.append(cyl(0.36, 0.75, (x - w / 4 + k, y + 0.6, top + 0.73), M['tank'], verts=24, bevel=0.06, name='water_tank'))
-    objs.append(cyl(0.3, 0.05, (x + w / 4, y - d / 4, top + 0.6), M['white'], verts=20, rot=(math.radians(60), 0, 0), name='dish'))
+STYLES = ('homes', 'office', 'brick')
+FH, GF = 1.95, 2.9  # storey heights
 
-    def windows(face):
-        # face: 'front' (-y), 'back' (+y), 'left' (-x), 'right' (+x)
-        n = {'front': (0, -1), 'back': (0, 1), 'left': (-1, 0), 'right': (1, 0)}[face]
-        along = (abs(n[1]), abs(n[0]))
-        L = w if n[1] else d
-        cols = max(1, int((L - 0.6) / 1.5))
+
+def apartment(x, y, w, d, floors, wall, accent, shop, fire_escape=False, style=None):
+    """A city building, shops at street level. 'homes' has stacked balconies, 'office' a curtain wall between
+    fins, 'brick' punched windows under a cornice. The style follows from the shop's name unless given."""
+    r = random.Random(shop)
+    style = style or STYLES[sum(map(ord, shop)) % 3]
+    floors = round(floors * 1.55) + 1
+    p = Parts('building', M)
+    z0 = 0.3
+    H = GF + floors * FH
+    top = z0 + H
+    skin = {'homes': wall, 'office': 'claddingDark', 'brick': 'brick' if r.random() < 0.6 else 'facadeTile'}[style]
+    trim = {'homes': 'frame', 'office': 'steelDark', 'brick': 'concrete'}[style]
+    p.span(x - w / 2, x + w / 2, y - d / 2, y + d / 2, z0 + GF, top, skin)
+    p.span(x - w / 2 + 0.05, x + w / 2 - 0.05, y - d / 2 + 0.28, y + d / 2, z0, z0 + GF, 'claddingDark')
+
+    sides = {'front': (0, -1), 'back': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
+    for face, (nx, ny) in sides.items():
+        L, half = (w, d / 2) if ny else (d, w / 2)
+        ax, ay = abs(ny), abs(nx)
+
+        def at(u, n, z, su, sn, sz, m, c=0.0):
+            """A box on this face: u along it, n out from it."""
+            loc = (x + ax * u + nx * (half + n), y + ay * u + ny * (half + n), z)
+            p.box((su, sn, sz) if ny else (sn, su, sz), loc, m, c)
+
+        def pane(u, n, z, su, sz, m='window'):
+            a, b = u - su / 2, u + su / 2
+            q = [(x + ax * k + nx * (half + n), y + ay * k + ny * (half + n), zz) for k, zz in ((a, z - sz / 2), (b, z - sz / 2), (b, z + sz / 2), (a, z + sz / 2))]
+            p.quad(*(q if face in ('front', 'right') else q[::-1]), m)
+
+        pitch = {'homes': 1.75, 'office': 1.3, 'brick': 1.55}[style]
+        cols = max(2, round((L - 0.3) / pitch))
         sp = L / cols
-        half = (d / 2) if n[1] else (w / 2)
         for f in range(floors):
-            zc = z0 + GF + f * FH + FH / 2 + 0.05
+            zb = z0 + GF + f * FH
+            zc = zb + FH / 2 + 0.05
+            if style == 'office':
+                at(0, 0.03, zb + 0.16, L, 0.06, 0.42, 'spandrel')
+                if f % 3 == 2:
+                    at(0, 0.2, zb + 0.02, L + 0.3, 0.42, 0.06, trim)
+            elif style == 'brick':
+                at(0, 0.03, zb, L + 0.06, 0.08, 0.1, trim)
+            else:
+                at(0, 0.02, zb, L + 0.04, 0.05, 0.14, 'concreteDark')
             for c in range(cols):
                 u = -L / 2 + sp * (c + 0.5)
-                cx, cy = x + along[0] * u + n[0] * half, y + along[1] * u + n[1] * half
-                balcony = face == 'front' and c % 2 == 0
-                ww, wh = 0.8, (1.15 if balcony else 0.85)
-                zz = zc - (0.12 if balcony else 0)
-                def at(du, dn, dz, sx, sn, sz, m, nm):
-                    px, py = cx + along[0] * du + n[0] * dn, cy + along[1] * du + n[1] * dn
-                    size = (sx, sn, sz) if n[1] else (sn, sx, sz)
-                    objs.append(box(size, (px, py, zz + dz), m, name=nm))
-                lit = random.random() < 0.28
-                at(0, 0.01, 0, ww, 0.04, wh, M['glassLit'] if lit else M['glass'], 'win_glass')
-                at(0, 0.05, wh / 2 + 0.04, ww + 0.16, 0.1, 0.08, M['frame'], 'win_frame')     # head
-                at(0, 0.05, -wh / 2 - 0.04, ww + 0.16, 0.1, 0.08, M['frame'], 'win_frame')    # bottom
+                if style == 'office':
+                    pane(u, 0.045, zb + 0.37 + (FH - 0.37) / 2, sp - 0.07, FH - 0.44)
+                    continue
+                balcony = style == 'homes' and face in ('front', 'back') and c % 3 != 1
+                ww, wh = (sp * 0.72, 1.5) if balcony else (0.95, 1.25) if style == 'homes' else (0.86, 1.32)
+                zz = zb + 0.12 + wh / 2 if balcony else zc
+                pane(u, 0.012, zz, ww, wh)
                 for e in (-1, 1):
-                    at(e * (ww / 2 + 0.04), 0.05, 0, 0.08, 0.1, wh, M['frame'], 'win_frame')
-                at(0, 0.035, 0, 0.04, 0.06, wh, M['frame'], 'win_mullion')
+                    at(u + e * (ww / 2 + 0.035), 0.04, zz, 0.07, 0.1, wh + 0.14, trim)
+                    at(u, 0.04, zz + e * (wh / 2 + 0.035), ww, 0.1, 0.07, trim)
+                at(u + (0 if balcony else ww * 0.17), 0.03, zz, 0.04, 0.05, wh, trim)
+                if style == 'brick':
+                    at(u, 0.08, zz - wh / 2 - 0.1, ww + 0.26, 0.2, 0.08, 'concrete')
+                    at(u, 0.05, zz + wh / 2 + 0.16, ww + 0.26, 0.1, 0.2, 'concrete')
                 if balcony:
-                    at(0, 0.38, -wh / 2 - 0.12, sp * 0.82, 0.75, 0.08, M['concrete'], 'balcony_slab')
-                    at(0, 0.74, -wh / 2 + 0.38, sp * 0.82, 0.04, 0.05, M['ink'], 'balcony_rail')
-                    for b in range(7):
-                        at(-sp * 0.39 + b * sp * 0.13, 0.74, -wh / 2 + 0.16, 0.03, 0.03, 0.42, M['ink'], 'balcony_bar')
+                    bw = sp * 0.96
+                    at(u, 0.46, zb + 0.06, bw, 0.92, 0.12, 'concrete')
+                    at(u, 0.89, zb + 0.46, bw, 0.025, 0.66, 'balconyGlass')
+                    at(u, 0.89, zb + 0.82, bw, 0.05, 0.04, 'steelDark')
                     for e in (-1, 1):
-                        at(e * sp * 0.41, 0.4, -wh / 2 + 0.16, 0.03, 0.72, 0.03, M['ink'], 'balcony_bar')
-                elif face in ('left', 'right') and random.random() < 0.35:
-                    # AC unit under the window, back against the wall
-                    px, py = cx + n[0] * 0.2, cy + n[1] * 0.2
-                    rz = {'left': -90, 'right': 90}[face]
-                    objs.append(place('exterior_aircon_unit', (px, py, zz - wh / 2 - 0.5), rz, s=0.75, max_polys=800))
-    for face in ('front', 'back', 'left', 'right'):
-        windows(face)
-    # street-level shops on the front: shutters, a lit shopfront, striped awning and a sign
+                        at(u + e * bw / 2, 0.46, zb + 0.46, 0.025, 0.9, 0.66, 'balconyGlass')
+                    if r.random() < 0.4:  # somebody's plants
+                        at(u + r.uniform(-0.4, 0.4), 0.7, zb + 0.24, 0.34, 0.2, 0.22, 'soil')
+                        at(u + r.uniform(-0.3, 0.3), 0.7, zb + 0.46, 0.42, 0.28, 0.3, 'leaf2', 0.1)
+                elif face in ('left', 'right') and style != 'brick' and r.random() < 0.22:
+                    px, py = x + nx * (half + 0.2) + ax * u, y + ny * (half + 0.2) + ay * u
+                    p_ac.append(place('exterior_aircon_unit', (px, py, zb + 0.02), {'left': -90, 'right': 90}[face], s=0.85, max_polys=500))
+        if style == 'office':
+            for c in range(cols + 1):
+                at(-L / 2 + sp * c, 0.1, z0 + GF + (H - GF) / 2, 0.06, 0.2, H - GF, 'steelDark')
+        elif style == 'homes':
+            at(L / 2 - 0.14, 0.05, z0 + GF + (H - GF) / 2, 0.24, 0.08, H - GF, 'facadeTile')
+        if face in ('left', 'right'):
+            at(L / 2 - 0.35, 0.07, z0 + H / 2, 0.09, 0.09, H, 'steel')  # a rainwater pipe
+
+    # roof: parapet, stair and lift room, tanks, machines and masts
+    for sx, sy, lx, ly in ((0, -d / 2, w + 0.16, 0.16), (0, d / 2, w + 0.16, 0.16), (-w / 2, 0, 0.16, d + 0.16), (w / 2, 0, 0.16, d + 0.16)):
+        p.box((lx, ly, 0.75), (x + sx, y + sy, top + 0.3), trim if style != 'homes' else skin)
+        p.box((lx + 0.1, ly + 0.1, 0.07), (x + sx, y + sy, top + 0.7), trim)
+    if style == 'brick':
+        p.box((w + 0.5, d + 0.5, 0.18), (x, y, top - 0.05), 'concrete', 0.05)
+    p.span(x - w / 2, x + w / 2, y - d / 2, y + d / 2, top, top + 0.04, 'roofFelt')
+    rx, ry = x + w / 2 - 1.5, y + d / 2 - 1.3
+    p.box((2.1, 1.8, 1.7), (rx, ry, top + 0.85), skin)
+    p.box((2.3, 2.0, 0.1), (rx, ry, top + 1.74), trim)
+    if style == 'office':
+        for k in range(int(w * 0.5 / 0.16)):  # a louvred screen round the plant
+            p.box((0.05, d * 0.55, 1.2), (x - w / 2 + 0.5 + k * 0.16, y, top + 0.62), 'steel')
+        p.cyl(0.05, 4.6, (rx, ry, top + 4.0), 'steel', 8)
+        p.cyl(0.07, 0.12, (rx, ry, top + 6.35), 'tailLight', 8)
+    else:
+        for k in range(2):
+            tx = x - w / 4 + (k - 0.5) * 1.05
+            p.box((0.9, 0.9, 0.5), (tx, y + 0.7, top + 0.28), 'steelDark')
+            p.cyl(0.42, 0.95, (tx, y + 0.7, top + 1.0), 'tank', 20)
+            p.cyl(0.42, 0.14, (tx, y + 0.7, top + 1.54), 'tank', 20, r2=0.2)
+        for k in range(3):
+            p.box((1.0, 0.62, 0.03), (x - w / 2 + 1.1 + k * 1.1, y - d / 2 + 1.1, top + 0.42), 'solar', rot=(24, 0, 0))
+        p.cyl(0.03, 2.4, (x + w / 4, y, top + 1.2), 'steel', 6)
+        for k in range(4):
+            p.bar((x + w / 4 - 0.35, y, top + 1.7 + k * 0.18), (x + w / 4 + 0.35, y, top + 1.7 + k * 0.18), 0.02, 'steel')
+    for k in range(2):
+        p.box((0.8, 0.7, 0.6), (x + 0.2 + k * 1.0, y - d / 2 + 2.2, top + 0.35), 'doorGrey', 0.04)
+        p.cyl(0.25, 0.03, (x + 0.2 + k * 1.0, y - d / 2 + 2.2, top + 0.67), 'steelDark', 16)
+
+    # street level: glazed shopfronts between piers, a lit fascia, slim awnings
     fy = y - d / 2
-    shops = max(1, int(w / 3))
-    sw = w / shops
-    for i in range(shops):
-        sx = x - w / 2 + sw * (i + 0.5)
-        objs.append(box((sw - 0.5, 0.05, 1.3), (sx, fy - 0.03, z0 + 0.8), M['glassLit'] if i == 0 else M['steel'], name='shopfront'))
-        for k in range(5):
-            objs.append(box(((sw - 0.4) / 5, 0.9, 0.06), (sx - (sw - 0.4) / 2 + (sw - 0.4) / 10 * (2 * k + 1), fy - 0.45, z0 + 1.62), accent if k % 2 == 0 else M['awningStripe'], rot=(math.radians(-14), 0, 0), name='awning'))
-    objs.append(box((min(w - 1, 4.2), 0.12, 0.5), (x - w / 2 + sw / 2, fy - 0.08, z0 + 2.05 - 0.02), M['ink'], bevel=0.03, name='shop_sign'))
-    objs.append(text(shop, (x - w / 2 + sw / 2, fy - 0.16, z0 + 2.03), 0.3, M['sun'], name='shop_sign_text'))
-    if fire_escape:
+    n = max(1, round(w / 3))
+    sw = w / n
+    for i in range(n):
+        a, b = x - w / 2 + sw * i, x - w / 2 + sw * (i + 1)
+        shut = i == n - 1 and n > 1 and r.random() < 0.4
+        if shut:
+            for k in range(12):
+                p.box((sw - 0.4, 0.04, 0.14), ((a + b) / 2, fy + 0.2, z0 + 0.25 + k * 0.155), 'steel', 0.015)
+        else:
+            glass_front(p, a + 0.2, b - 0.2, fy + 0.2, z0 + 0.32, z0 + 2.05, (sw - 0.4) / 2, 'glassLit')
+            p.span(a + 0.2, b - 0.2, fy + 0.12, fy + 0.3, z0, z0 + 0.32, 'granite')
+        p.span(a - 0.02 if i else a, a + 0.2, fy - 0.02, fy + 0.3, z0, z0 + GF, 'granite')
+        p.span(b - 0.2, b, fy - 0.02, fy + 0.3, z0, z0 + GF, 'granite')
+        if i % 2 and not shut:
+            p.box((sw - 0.3, 1.0, 0.05), ((a + b) / 2, fy - 0.42, z0 + 2.12), accent, rot=(14, 0, 0))
+            p.box((sw - 0.3, 0.03, 0.18), ((a + b) / 2, fy - 0.91, z0 + 1.93), accent)
+    p.span(x - w / 2, x + w / 2, fy - 0.1, fy + 0.28, z0 + 2.15, z0 + GF, 'signDark')
+    p.span(x - w / 2 + 0.1, x + w / 2 - 0.1, fy - 0.13, fy - 0.1, z0 + 2.2, z0 + 2.24, 'ledWarm')
+    objs = [p.build(), text(shop, (x - w / 2 + sw / 2 + 0.1, fy - 0.12, z0 + 2.55), 0.36, M['signText'], extrude=0.008, name='shop_sign_text')]
+    if fire_escape and style == 'brick':
         objs.append(place('modular_fire_escape', (x + w / 2 + 0.05, y, z0 + GF - 0.3), -90, s=0.9))
+    objs += p_ac
+    p_ac.clear()
     return objs
+
+
+p_ac = []  # the air conditioners placed on the building being made
 
 
 def tree(x, y, s=1.0):
     if not WEB:  # renders: a real scanned jacaranda (shared mesh, so many cost little)
         return [place('jacaranda_tree', (x, y, 0.3), random.uniform(0, 360), s=0.38 * s)]
-    objs = [cyl(0.18 * s, 1.6 * s, (x, y, 0.3 + 0.8 * s), M['trunk'], verts=10, name='trunk')]
     leaf = random.choice([M['leaf1'], M['leaf2'], M['leaf3']])
-    for i in range(3):
-        r = s * random.uniform(0.75, 1.05)
-        objs.append(blob(r, (x + random.uniform(-0.4, 0.4) * s, y + random.uniform(-0.4, 0.4) * s, 0.3 + (1.9 + i * 0.55) * s), leaf))
-    return objs
+    p = Parts('trunk', M)
+    fork = Vector((x + random.uniform(-0.1, 0.1) * s, y + random.uniform(-0.1, 0.1) * s, 0.3 + 1.55 * s))
+    p.bar((x, y, 0.25), fork, 0.34 * s, 'trunk', 9)
+    objs = []
+    n = random.choice((5, 6))
+    for i in range(n):  # limbs, each ending in its own clump of leaves
+        a = i * math.tau / (n - 1) + random.uniform(-0.4, 0.4)
+        lead = i == n - 1
+        out = 0.12 if lead else random.uniform(0.62, 0.95)
+        c = Vector((x + math.cos(a) * out * s, y + math.sin(a) * out * s, 0.3 + s * (random.uniform(3.3, 3.7) if lead else random.uniform(2.3, 3.0))))
+        p.bar(fork, c, 0.13 * s, 'trunk', 6)
+        objs.append(blob(s * random.uniform(0.62, 0.85), c, leaf))
+    return [p.build()] + objs
 
 
 _leaf_tex = None
@@ -745,7 +997,7 @@ def blob(r, loc, material):
         _leaf_tex = bpy.data.textures.new('leafy', 'CLOUDS')
         _leaf_tex.noise_scale = 0.28
         _leaf_tex.noise_depth = 2
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=r, subdivisions=4, location=loc)
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=r, subdivisions=3, location=loc)
     o = bpy.context.object
     o.name = 'canopy'
     o.scale = (1, 1, 0.88)
@@ -802,11 +1054,30 @@ def _auto(x, y):
             cyl(0.27, 0.18, (x - 0.7, y + 0.6, 0.6), M['rubber'], verts=14, rot=(math.radians(90), 0, 0), name='tyre')]
 
 
+def street_light(x, y, rz=0.0, s=1.0):
+    """A modern LED street light on a tapered pole, its arm over the road (+y). All share one mesh."""
+    if 'street_light' not in _assets:
+        p = Parts('street_light', M)
+        p.cyl(0.13, 0.5, (0, 0, 0.25), 'steelDark', 14)
+        p.cyl(0.085, 5.9, (0, 0, 2.95), 'steelDark', 14, r2=0.05)
+        p.bar((0, 0, 5.75), (0, 0.8, 6.12), 0.09, 'steelDark', 8)
+        p.bar((0, 0.8, 6.12), (0, 1.5, 6.18), 0.08, 'steelDark', 8)
+        p.box((0.3, 1.0, 0.09), (0, 1.75, 6.18), 'steelDark', 0.03)
+        p.box((0.2, 0.7, 0.03), (0, 1.8, 6.125), 'streetLed')
+        o = p.build()
+        _assets['street_light'] = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+    o = bpy.data.objects.new('street_light', _assets['street_light'])
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.rotation_euler, o.scale = (x, y, 0.4), (0, 0, math.radians(rz)), (s, s, s)
+    return o
+
+
 def street_furniture():
     """The street kit every block shares: lamps, kerbside fixtures, the sidewalk tree row, hedges."""
     objs = []
     for x in (-27, -17, -7, 3, 13, 23):
-        objs.append(place('street_lamp_01', (x, -11.2, 0.4), 90, s=2.2, max_polys=1500))
+        objs.append(street_light(x, -12.0))
     for x in (-24, 6, 26):
         objs.append(place('water_manhole_cover', (x, -7.5 + (1.6 if x > 0 else -1.6), 0.42), 0, s=1.5, max_polys=300))
     objs.append(place('metal_trash_can', (-14.5, -13.6, 0.4), 0, s=1.0, max_polys=1200))
@@ -820,12 +1091,12 @@ def street_furniture():
         else:
             objs.append(place('jacaranda_tree', (x, -14.6, 0.4), random.uniform(0, 360), s=0.6))
     for (x, y) in ((-6.5, -13.6), (9.5, -13.6), (-29, 3.0), (30, 2.5)):
-        objs.append(place('shrub_04', (x, y, 0.4), random.uniform(0, 360), s=2.2, max_polys=1500))
+        objs.append(place('shrub_04', (x, y, 0.4), random.uniform(0, 360), s=2.0, max_polys=900))
     objs.append(place('planter_box_01', (5.5, -13.9, 0.4), 0, s=1.6, max_polys=1000))
     for x in range(-29, 30, 4):
         if abs(x + 2) < 4:
             continue
-        objs.append(box((3.0, 0.9, 0.8), (x, -19.6, 0.7), M['leaf3'], bevel=0.35, segs=3, name='hedge'))
+        objs.append(box((3.6, 0.9, 0.85), (x, -20.3, 0.7), M['leaf3'], bevel=0.2, segs=2, name='hedge'))
     return objs
 
 
@@ -886,6 +1157,8 @@ def setup_camera(shot, extra=None):
     shots = {
         'hero': ((-46, -58, 58), (1, 3, 1.5), 40, None),
         'side': ((-30, -20, 11), (-6, 2, 8.5), 40, None),
+        'station': ((-26, -46, 25), (-4, 0, 5.5), 40, None),   # what the page's camera sees
+        'train': ((14, -14, 11), (1.5, 2.6, 8.2), 45, None),
         'depot': ((38, -10, 32), (15, 9, 1.0), 36, None),
         'apts': ((-42, 4, 10), (-14, 15, 6.0), 34, None),
         'street': ((-10, -22, 3.2), (1, -9, 2.2), 30, None),
@@ -897,7 +1170,7 @@ def setup_camera(shot, extra=None):
     d = Vector(target) - Vector(loc)
     cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     cam.data.lens = lens
-    cam.data.dof.use_dof = True
+    cam.data.dof.use_dof = False
     cam.data.dof.focus_distance = d.length if focus is None else focus
     cam.data.dof.aperture_fstop = 0.9  # shallow focus sells the miniature look
     sc.camera = cam

@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-theme='sunset'] .hint { color: #fff3e6; text-shadow: 0 1px 3px #4a2030; }
 
 /* night: the city at night needs a quiet, dark interface */
-[data-theme='night'] { --bg: #0a1224; }
+[data-theme='night'] { --bg: #18243f; }
 [data-theme='night'] body { color: #e9ecf5; }
 [data-theme='night'] .panel, [data-theme='night'] .brand, [data-theme='night'] .top nav a, [data-theme='night'] .pill:not(.on),
 [data-theme='night'] .map, [data-theme='night'] .tab { background: #161f31; color: #e9ecf5; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
