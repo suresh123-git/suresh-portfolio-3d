@@ -31,11 +31,11 @@ const BOGIE = 4 // each car hangs between its two bogies, this far either side o
 const ORIGIN = new THREE.Vector3()
 
 // What the lighting fades between: [day, sunset, night]
-const BG = colors('#c9d3da', '#cf9c8a', '#7f86a4')
-const SKY_LIGHT = colors('#dfeaf5', '#d9a9a6', '#6f8fd0')
-const GROUND_LIGHT = colors('#7d7264', '#5a4650', '#3a3036')
-const HEMI = [0.55, 0.65, 0.75]
-const ENV = [0.75, 0.8, 1.15]
+const BG = colors('#c9d3da', '#cf9c8a', '#1a2643')
+const SKY_LIGHT = colors('#dfeaf5', '#d9a9a6', '#6283cc')
+const GROUND_LIGHT = colors('#7d7264', '#5a4650', '#2a2530')
+const HEMI = [0.55, 0.65, 0.42]
+const ENV = [0.75, 0.8, 0.42]
 const SUN = { day: new THREE.Color('#ffe9cf'), dusk: new THREE.Color('#ff9c62'), moon: new THREE.Color('#a9bcf2') }
 const DUSK_UP = THREE.MathUtils.degToRad(21) // how high the sun stands at sunset
 // how much brighter each glowing material gets at night (multiplies its own emissive strength); lit
@@ -304,7 +304,7 @@ function Ride({ stops, progress, target, branch, line, city, train, onArrive, re
         L.intensity = tod < 1 ? 3 + 1.2 * tod : 4.2 * (1 - sunk)
       } else {
         L.color.copy(SUN.moon)
-        L.intensity = 0.55 * (tod - 1.5) * 2
+        L.intensity = 0.8 * (tod - 1.5) * 2
       }
     }
     // keep the depth range tight: from far away the near plane moves out, so a phone's depth buffer
@@ -448,7 +448,7 @@ function NightSky({ night, count }) {
   useFrame(({ camera }) => {
     ref.current?.position.copy(camera.position)
     const g = ref.current?.children[0]?.geometry
-    if (g) g.setDrawRange(0, Math.round(count * 0.22 * smooth((night.t - 1.4) / 0.6))) // the blue hour shows only the first few
+    if (g) g.setDrawRange(0, Math.round(count * smooth((night.t - 1.4) / 0.6)))
   })
   return <group ref={ref}><Stars radius={800} depth={190} count={count} factor={12.5} saturation={0} fade speed={0.4} /></group>
 }

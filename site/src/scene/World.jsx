@@ -14,9 +14,9 @@ const CITY_EDGE = 123 // apothem of the city's outer edge (blocks are 44 deep, c
 
 // [day, sunset, night]
 const SKY = {
-  top: colors('#3f78b4', '#3d4877', '#12244c'),
-  mid: colors('#86b2d6', '#97789a', '#345487'),
-  horizon: colors('#cfdbe2', '#dba283', '#7480a2'),
+  top: colors('#3f78b4', '#3d4877', '#03060f'),
+  mid: colors('#86b2d6', '#97789a', '#0a1630'),
+  horizon: colors('#cfdbe2', '#dba283', '#1d2a49'),
 }
 
 // ---- sky: a gradient dome that follows the camera (so it is always "at infinity"), with the sun low
@@ -55,7 +55,7 @@ function Sky({ night }) {
         vec2 at = vec2(atan(dir.z, dir.x) / 6.283185 + 0.5, asin(clamp(dir.y, 0.0, 1.0)) / 1.570796);
         float c = (texture2D(uClouds, at).r - 0.5) * smoothstep(0.01, 0.14, dir.y);
         vec3 lit = mix(vec3(1.0), vec3(1.0, 0.72, 0.58), max(dusk, dark * 0.7));
-        col = clamp(col * exp(c * (0.9 + 0.5 * dusk)) + max(c, 0.0) * lit * mix(0.42, 0.16, dark), 0.0, 0.95);
+        col = clamp(col * exp(c * (0.9 + 0.5 * dusk)) + max(c, 0.0) * lit * mix(0.42, 0.01, dark), 0.0, 0.95);
         col = mix(col, vec3(1.0, 0.93, 0.72), dusk * smoothstep(-0.02, 0.03, dir.y) * smoothstep(0.99915, 0.9994, dot(dir, sunDir)));
         if (uFx > 0.5) col = inverseACES(col);
         gl_FragColor = vec4(col, 1.0);
@@ -138,8 +138,8 @@ function Sea({ night }) {
   const sand = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), [])
   const water = useMemo(() => waterMaterial({ vertexColors: true, foam: SHORELINE, tile: 26, strength: 0.3, fresnel: 5 }), [])
   const seen = useRef(-1)
-  const seaTint = useMemo(() => [new THREE.Color('#ffffff'), new THREE.Color(1.9, 1.0, 0.95), new THREE.Color('#6b7684')], []) // brighter than white at sunset: the water holds the sky's light
-  const sandTint = useMemo(() => colors('#ffffff', '#ffe2cc', '#9a9ab0'), [])
+  const seaTint = useMemo(() => [new THREE.Color('#ffffff'), new THREE.Color(1.9, 1.0, 0.95), new THREE.Color('#39455c')], []) // brighter than white at sunset: the water holds the sky's light
+  const sandTint = useMemo(() => colors('#ffffff', '#ffe2cc', '#62667e'), [])
   useFrame(() => {
     if (night.t === seen.current) return
     seen.current = night.t

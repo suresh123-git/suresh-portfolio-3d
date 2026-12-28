@@ -44,7 +44,7 @@ npm run build      # static files in site/dist
 
 All of this is made in code in `site/src/scene/`; only the sky adds a download (about 110 KB, `site/public/sky`).
 
-- `daylight.js` is the clock: 0 is day, 1 sunset, 2 evening (the blue hour; its key is still `night`).
+- `daylight.js` is the clock: 0 is day, 1 sunset, 2 night.
   Lights, sky, windows and glow all follow it. It also holds the window shader: every pane looks into a room of its own.
 - `skylight.js` lights the scene from two small photographed panoramas made by `tools/make_sky.py`.
 - `Displays.jsx` draws the LED boards, the tech route maps and the advertising screens from `data.js`.
@@ -109,7 +109,7 @@ keys) ride one station, Auto ride goes round and round, and the station map jump
 way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
 that station); "Whole city" goes back to it, and the
 time-of-day button goes from day to sunset (a low sun, long shadows, windows lighting up one by one) to
-the blue hour, with lit windows, street lamps and the train's headlight. A first visit opens in the evening;
+night, with stars, lit windows, street lamps and the train's headlight. A first visit opens at night;
 a choice is remembered. "Lakeside view", in the whole-city view, looks low across the park lake to the
 trophy. Tap a board, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the

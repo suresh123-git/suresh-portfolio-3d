@@ -119,7 +119,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-theme="sunset"] .hint { text-shadow: none; }
 
 /* night: the city at night needs a quiet, dark interface */
-[data-theme='night'] { --bg: #18243f; }
+[data-theme='night'] { --bg: #0e172b; }
 [data-theme='night'] body { color: #e9ecf5; }
 [data-theme='night'] .panel, [data-theme='night'] .brand, [data-theme='night'] .top nav a, [data-theme='night'] .pill:not(.on),
 [data-theme='night'] .map, [data-theme='night'] .tab { background: #161f31; color: #e9ecf5; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
@@ -321,3 +321,5 @@ body.plain-body #root { height: auto; }
 :root[data-theme='night'] { --teal-text: #45cdbf; }
 .hint { justify-self: center; padding: 3px 14px; border-radius: 999px; background: rgba(253, 246, 227, 0.9); color: #4d3d32; }
 [data-theme='night'] .hint { background: rgba(16, 24, 42, 0.82); color: #e6ebf7; }
+/* a thin edge, so the dark buttons stand out against the night sky */
+[data-theme='night'] .brand, [data-theme='night'] .top nav a, [data-theme='night'] .pill:not(.on), [data-theme='night'] .map, [data-theme='night'] .board { box-shadow: 0 0 0 1px rgba(160, 180, 225, 0.28), 0 8px 28px rgba(0, 0, 0, 0.45); }

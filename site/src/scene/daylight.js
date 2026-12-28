@@ -1,8 +1,8 @@
-// The time of day. One number `t` runs from 0 (day) through 1 (sunset) to 2 (evening, the blue hour); every light, colour
+// The time of day. One number `t` runs from 0 (day) through 1 (sunset) to 2 (night); every light, colour
 // and glow in the scene is worked out from it, so a change of mode always passes through the evening.
 import * as THREE from 'three'
 
-export const MODES = ['day', 'sunset', 'night'] // 'night' is the blue hour, just after sunset
+export const MODES = ['day', 'sunset', 'night']
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 export const smooth = (x) => { const k = clamp01(x); return k * k * (3 - 2 * k) }
@@ -201,9 +201,9 @@ uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; u
 vec3 skyColor(vec3 dir) {
   float h = pow(clamp(dir.y, 0.0, 1.0), 0.55);
   vec3 col = h < 0.45 ? mix(horizon, mid, smoothstep(0.0, 1.0, h / 0.45)) : mix(mid, top, (h - 0.45) / 0.55);
-  // after sunset a warm band is left along the horizon, brightest where the sun went down
+  // at night a faint glow is left along the horizon, brightest where the sun went down
   float toward = 0.5 + 0.5 * dot(normalize(dir.xz + vec2(1e-4)), normalize(sunDir.xz + vec2(1e-4)));
-  col += dark * vec3(0.55, 0.25, 0.09) * (0.22 + 0.78 * pow(toward, 3.0)) * exp(-max(dir.y, 0.0) * 9.0);
+  col += dark * vec3(0.022, 0.014, 0.010) * (0.22 + 0.78 * pow(toward, 3.0)) * exp(-max(dir.y, 0.0) * 9.0);
   float d = max(dot(dir, sunDir), 0.0);
   float up = smoothstep(-0.02, 0.03, dir.y);
   col += dusk * up * (vec3(0.5, 0.2, 0.05) * pow(d, 10.0) + vec3(0.6, 0.35, 0.12) * pow(d, 180.0));

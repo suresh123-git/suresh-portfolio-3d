@@ -208,7 +208,7 @@ function Panel({ stop, picked, setPicked, onHide, restart, onFocusItem, cityLink
   )
 }
 
-// The time-of-day button names what a press brings, by the current mode (day, sunset, evening)
+// The time-of-day button names what a press brings, by the current mode (day, sunset, night)
 const SunsetIcon = (
   <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" style={{ verticalAlign: '-1px' }}>
     <path d="M1 11h14M4 8a4 4 0 0 1 8 0zM8 1v1M2 3.5l.8.7M14 3.5l-.8.7" />
@@ -216,7 +216,7 @@ const SunsetIcon = (
 )
 const NEXT_MODE = [
   { icon: SunsetIcon, label: 'Sunset' },
-  { icon: '☾', label: 'Evening' },
+  { icon: '☾', label: 'Night' },
   { icon: '☀', label: 'Day' },
 ]
 

@@ -16,10 +16,10 @@ const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-r
 
 const COUNT = stops.length
 const wrap = (i) => ((i % COUNT) + COUNT) % COUNT
-// the time of day: an index into MODES (day, sunset, evening)
+// the time of day: an index into MODES (day, sunset, night)
 const savedTheme = () => {
   try { const i = MODES.indexOf(localStorage.getItem('metro-theme')); if (i >= 0) return i } catch { /* private mode */ }
-  return MODES.length - 1 // a first visit opens in the blue hour
+  return MODES.length - 1 // a first visit opens at night
 }
 const seenTip = () => {
   try { return localStorage.getItem('metro-tip') === 'seen' } catch { return false }

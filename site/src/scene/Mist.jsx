@@ -8,8 +8,8 @@ import { rippleTexture, waterTime } from './water.js'
 
 const LAKE = 34
 const SHORE = 60
-const AMOUNT = [0.05, 0.42, 0.16] // [day, sunset, night]
-const COLOR = colors('#ffffff', '#ffd2b4', '#46557e')
+const AMOUNT = [0.05, 0.42, 0.12] // [day, sunset, night]
+const COLOR = colors('#ffffff', '#ffd2b4', '#1f2b49')
 
 function puffs() {
   let seed = 23
