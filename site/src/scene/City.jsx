@@ -1,3 +1,5 @@
+import { Weather } from './Weather.jsx'
+import { clouded, overcast } from './weather.js'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
@@ -306,6 +308,9 @@ function Ride({ stops, progress, target, branch, line, city, train, onArrive, re
         L.color.copy(SUN.moon)
         L.intensity = 0.8 * (tod - 1.5) * 2
       }
+      const cloud = clouded() // clouds in front of it: a weak light and soft, faint shadows
+      L.intensity *= 1 - 0.68 * cloud
+      L.shadow.intensity = 1 - 0.45 * cloud
     }
     // keep the depth range tight: from far away the near plane moves out, so a phone's depth buffer
     // still tells the lawn from the ground under it
@@ -317,7 +322,7 @@ function Ride({ stops, progress, target, branch, line, city, train, onArrive, re
     if (hemi.current) {
       mixC(hemi.current.color, SKY_LIGHT, tod)
       mixC(hemi.current.groundColor, GROUND_LIGHT, tod)
-      hemi.current.intensity = mixN(HEMI, tod)
+      hemi.current.intensity = mixN(HEMI, tod) * (1 + 0.7 * clouded())
     }
     if (head.current) {
       head.current.intensity = 420 * night.glow * night.glow
@@ -337,14 +342,14 @@ function Ride({ stops, progress, target, branch, line, city, train, onArrive, re
     if (awake.current) state.invalidate()
     // the glow pass switches the renderer's own tone mapping off while it is mounted
     fx.value = state.gl.toneMapping === THREE.NoToneMapping ? 1 : 0
-    mixC(fogColor, BG, tod)
+    overcast(mixC(fogColor, BG, tod), 'haze', tod)
     if (fx.value) inverseACES(fogColor)
     if (scene.background?.isColor) scene.background.copy(fogColor)
     if (scene.fog) {
       scene.fog.color.copy(fogColor)
       // the deep evening haze starts further out, so a phone's far-off view of the city stays clear
-      scene.fog.near = overview ? 330 : 90
-      scene.fog.far = 1250
+      scene.fog.near = (overview ? 330 : 90) - 60 * clouded()
+      scene.fog.far = 1250 - (overview ? 250 : 550) * clouded()
     }
     scene.environmentIntensity = mixN(ENV, tod)
   })
@@ -448,7 +453,7 @@ function NightSky({ night, count }) {
   useFrame(({ camera }) => {
     ref.current?.position.copy(camera.position)
     const g = ref.current?.children[0]?.geometry
-    if (g) g.setDrawRange(0, Math.round(count * smooth((night.t - 1.4) / 0.6)))
+    if (g) g.setDrawRange(0, Math.round(count * smooth((night.t - 1.4) / 0.6) * (1 - clouded())))
   })
   return <group ref={ref}><Stars radius={800} depth={190} count={count} factor={12.5} saturation={0} fade speed={0.4} /></group>
 }
@@ -564,7 +569,7 @@ function PickBlock({ onSelect }) {
   )
 }
 
-export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, low, onSlow, active, branch, city, citiesOpen, citiesSeen, onCityReady, onCity }) {
+export default function City({ stops, progress, target, onArrive, onPick, onSelect, ready, warm, onWarm, reduce, cardOpen, overview, lakeside, mode, weather, low, onSlow, active, branch, city, citiesOpen, citiesSeen, onCityReady, onCity }) {
   const line = useRef(0) // whose branch line the train is on
   const cityBlocks = useMemo(() => cities.map((c) => stops.findIndex((s) => s.id === c.from)), [stops])
   const seenBlocks = useMemo(() => cityBlocks.filter((b) => citiesSeen.includes(stops[b].id)), [cityBlocks, citiesSeen, stops])
@@ -601,6 +606,7 @@ export default function City({ stops, progress, target, onArrive, onPick, onSele
     <>
       <color attach="background" args={['#c9d3da']} />
       <fog attach="fog" args={['#c9d3da', 90, 1250]} />
+      <Weather kind={weather} night={night} reduce={reduce} low={low} />
       <Environment night={night} />
       <NightCycle mode={mode} night={night} reduce={reduce} onDay={onDay} />
       <Warmup go={warm && !!train} onLift={lift} onDone={onWarm} />

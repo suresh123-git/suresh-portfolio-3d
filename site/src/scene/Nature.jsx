@@ -6,6 +6,9 @@ import { dispose, grow, lawnMask, later, leafCards, patchFoliage, random, scatte
 import { getModel, material } from './model.js'
 import { MIRROR_LAYER, rippleTexture } from './water.js'
 
+// grass gets wet without puddles (weather.js)
+const soft = (m) => { m.defines.SOFT = 1; return m }
+
 const COLORS = ['#4c6b33', '#5f7f3d', '#3d5a2e'].map((c) => new THREE.Color(c))
 
 // three lumpy clumps, like the trees in the Blender models
@@ -173,13 +176,13 @@ export function StationGrass({ block, here }) {
 // The park's lawn: the street kit's grass once it is here (a flat green until then), in lighter and
 // darker drifts so the pattern doesn't repeat when seen from above.
 export function Lawn({ radius, sides }) {
-  const [mat, setMat] = useState(() => new THREE.MeshStandardMaterial({ color: '#47602f', roughness: 0.95 }))
+  const [mat, setMat] = useState(() => soft(new THREE.MeshStandardMaterial({ color: '#47602f', roughness: 0.95 })))
   useEffect(() => {
     let live = true
     getModel('kit').then(() => {
       const kit = material('grass')
       if (!live || !kit?.map) return
-      const m = new THREE.MeshStandardMaterial({ map: kit.map, normalMap: kit.normalMap, normalScale: kit.normalScale, roughness: 0.95, color: new THREE.Color(2.3, 2.1, 1.8) })
+      const m = soft(new THREE.MeshStandardMaterial({ map: kit.map, normalMap: kit.normalMap, normalScale: kit.normalScale, roughness: 0.95, color: new THREE.Color(2.3, 2.1, 1.8) }))
       m.onBeforeCompile = (shader) => {
         shader.uniforms.uNoise = { value: rippleTexture() }
         shader.vertexShader = 'varying vec2 vGround;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGround = position.xy;')

@@ -92,6 +92,7 @@ let leafMat
 function leafMaterial() {
   if (leafMat) return leafMat
   leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75 })
+  leafMat.defines.SOFT = 1
   leafMat.name = 'leafCards'
   leafMat.onBeforeCompile = (shader) => {
     shader.uniforms.dusk = sky.dusk
@@ -250,6 +251,7 @@ const growing = (far) => ({
 })
 function growMaterial(far, flower) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 })
+  m.defines.SOFT = 1
   const own = growing(far)
   m.userData.uniforms = own
   m.onBeforeCompile = (shader) => {

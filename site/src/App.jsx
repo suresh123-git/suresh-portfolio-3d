@@ -4,9 +4,10 @@ import City from './scene/City.jsx'
 import Overlay from './ui/Overlay.jsx'
 import { cityOf, cityStop, cityStopFor, firstStop, profile, stationFor, stops } from './data.js'
 import { MODES, TONE } from './scene/daylight.js'
+import { WEATHER } from './scene/weather.js'
 import { getModel, onProgress, progressOf } from './scene/model.js'
 import { modelsFor } from './scene/files.js'
-import { announceHere, announceNext, chime, setSound, soundOn, startRumble, stopRumble, voiceStations } from './sound.js'
+import { announceHere, announceNext, chime, setSound, soundOn, setRain, startRumble, stopRumble, voiceStations } from './sound.js'
 
 voiceStations(stops.map((s) => s.id))
 
@@ -107,6 +108,11 @@ export default function App() {
     try { localStorage.setItem('metro-theme', MODES[next]) } catch { /* private mode */ }
     return next
   }), [])
+
+  // every visit starts in clear weather
+  const [weather, setWeather] = useState(0)
+  const nextWeather = useCallback(() => setWeather((w) => (w + 1) % WEATHER.length), [])
+  useEffect(() => { setRain(WEATHER[weather] === 'rain') }, [weather])
 
   const moveBy = useCallback((d, keepPlaying) => {
     setOverview(false)
@@ -269,7 +275,7 @@ export default function App() {
       >
         <Suspense fallback={null}>
           <City stops={stops} progress={progress} target={target} onArrive={onArrive} onPick={onPick} onSelect={onSelect} ready={ready} warm={warm} onWarm={onWarm} active={at === null ? null : focusItem ?? picked} reduce={reduceMotion}
-            cardOpen={cardOpen} overview={overview} lakeside={overview && lakeside} mode={mode} low={low} onSlow={() => setLow(true)}
+            cardOpen={cardOpen} overview={overview} lakeside={overview && lakeside} mode={mode} weather={WEATHER[weather]} low={low} onSlow={() => setLow(true)}
             branch={branch} city={city} citiesOpen={citiesOpen} citiesSeen={citiesSeen} onCityReady={onCityReady} onCity={visit} />
         </Suspense>
       </Canvas>
@@ -300,6 +306,8 @@ export default function App() {
         setLakeside={setLakeside}
         mode={mode}
         nextMode={nextMode}
+        weather={weather}
+        nextWeather={nextWeather}
         restart={restart}
         city={city}
         openCity={openCity}

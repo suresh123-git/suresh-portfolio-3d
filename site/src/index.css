@@ -35,6 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .top nav a, .pill { border: 0; cursor: pointer; color: inherit; font-family: inherit; }
 .top nav a, .pill { background: var(--cream); padding: 8px 14px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px; box-shadow: 0 4px 16px rgba(43, 29, 22, 0.12); }
+.pill .icon { vertical-align: -2px; }
 .pill.on { background: var(--teal-deep); color: #fff; }
 .contact .btn.again { width: 100%; justify-content: center; background: var(--tomato-deep); color: #fff; border: 0; font: 600 16px Outfit, sans-serif; cursor: pointer; }
 

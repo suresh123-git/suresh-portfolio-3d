@@ -44,6 +44,7 @@ npm run build      # static files in site/dist
 
 All of this is made in code in `site/src/scene/`; only the sky adds a download (about 110 KB, `site/public/sky`).
 
+- `weather.js` greys the sky and wets or whitens every surface; `Weather.jsx` draws the falling drops and flakes.
 - `daylight.js` is the clock: 0 is day, 1 sunset, 2 night.
   Lights, sky, windows and glow all follow it. It also holds the window shader: every pane looks into a room of its own.
 - `skylight.js` lights the scene from two small photographed panoramas made by `tools/make_sky.py`.
@@ -108,6 +109,8 @@ The metro display at the bottom shows where the train is and the next stop: ◀ 
 keys) ride one station, Auto ride goes round and round, and the station map jumps to any stop the short
 way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
 that station); "Whole city" goes back to it, and the
+weather button beside the time of day brings rain (wet, shiny streets), then snow (which settles on
+roofs, trees and grass), then clears again; every visit starts clear. The
 time-of-day button goes from day to sunset (a low sun, long shadows, windows lighting up one by one) to
 night, with stars, lit windows, street lamps and the train's headlight. A first visit opens at night;
 a choice is remembered. "Lakeside view", in the whole-city view, looks low across the park lake to the

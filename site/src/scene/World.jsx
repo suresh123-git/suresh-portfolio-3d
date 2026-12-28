@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { N } from './ring.js'
 import { INVERSE_ACES, SKY_GLSL, colors, fx, mixC, sky } from './daylight.js'
 import { MIRROR_LAYER, waterMaterial, waterTime } from './water.js'
+import { clouded, overcast } from './weather.js'
 import { Traffic } from './Traffic.jsx'
 
 const SEA_Y = -1.9
@@ -65,10 +66,10 @@ function Sky({ night }) {
   useLayoutEffect(() => { ref.current.layers.enable(MIRROR_LAYER) }, [])
   useFrame(() => {
     ref.current?.position.copy(camera.position)
-    mixC(sky.top.value, SKY.top, night.t)
-    mixC(sky.mid.value, SKY.mid, night.t)
-    mixC(sky.horizon.value, SKY.horizon, night.t)
-    sky.dusk.value = night.dusk
+    overcast(mixC(sky.top.value, SKY.top, night.t), 'top', night.t)
+    overcast(mixC(sky.mid.value, SKY.mid, night.t), 'mid', night.t)
+    overcast(mixC(sky.horizon.value, SKY.horizon, night.t), 'horizon', night.t)
+    sky.dusk.value = night.dusk * (1 - 0.85 * clouded()) // no sun through the clouds
     sky.dark.value = night.current
     sky.sunDir.value.copy(night.sunDir)
   })

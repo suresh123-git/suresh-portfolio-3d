@@ -53,6 +53,7 @@ export function rippleTexture() {
 // `foam`: GLSL giving `d`, the distance from the waterline at world position `w` (xz), in units
 export function waterMaterial({ foam, tile, strength, fresnel, lake = false, ...rest }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0, ...rest })
+  m.defines.DRY = 1 // rain and snow leave the water as it is (weather.js)
   const own = { uMirror: { value: 0 }, uMirrorMap: { value: null }, uMirrorMatrix: { value: new THREE.Matrix4() } }
   m.userData.uniforms = own
   m.onBeforeCompile = (shader) => {

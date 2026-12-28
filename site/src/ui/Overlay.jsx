@@ -6,7 +6,7 @@ import Story, { Flow } from './Story.jsx'
 const updated = typeof __BUILD_DATE__ === 'undefined' ? null : new Date(__BUILD_DATE__)
 
 // Sound and the links. On wide screens they sit in the top bar; on phones they fold into a ☰ menu.
-function Extras({ sound, toggleSound }) {
+function Extras({ sound, toggleSound, weather, nextWeather }) {
   const [open, setOpen] = useState(false)
   const ref = useRef()
   useEffect(() => {
@@ -19,10 +19,13 @@ function Extras({ sound, toggleSound }) {
   }, [open])
   return (
     <div className="extras-wrap" ref={ref}>
-      <button className="pill menu-btn" aria-expanded={open} aria-controls="extras" aria-label="More: sound, résumé, LinkedIn, 3D supermarket, skip the ride" onClick={() => setOpen(!open)}>
+      <button className="pill menu-btn" aria-expanded={open} aria-controls="extras" aria-label="More: weather, sound, résumé, LinkedIn, 3D supermarket, skip the ride" onClick={() => setOpen(!open)}>
         {open ? '×' : '☰'}
       </button>
       <div id="extras" className={`extras ${open ? 'open' : ''}`}>
+        <button className="pill" onClick={nextWeather} aria-label={NEXT_WEATHER[weather].to} title={NEXT_WEATHER[weather].to}>
+          {NEXT_WEATHER[weather].icon}<span className="menu-text"> {NEXT_WEATHER[weather].to}</span><span className="bar-text"> {NEXT_WEATHER[weather].label}</span>
+        </button>
         <button className={`pill ${sound ? 'on' : ''}`} aria-pressed={sound} onClick={toggleSound} aria-label="Train sounds" title={sound ? 'Train sounds are on' : 'Train sounds are off'}>
           ♪<span className="menu-text"> Sound {sound ? 'on' : 'off'}</span><span className="bar-text"> Sound</span>
         </button>
@@ -220,7 +223,18 @@ const NEXT_MODE = [
   { icon: '☀', label: 'Day' },
 ]
 
-export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, restart, onFocusItem, city, openCity, visit, cityBusy, cityFailed, cityLoaded }) {
+// The weather button likewise: from clear, rain and snow
+const icon = (d) => (
+  <svg className="icon" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+)
+const CLOUD = 'M4.5 8.5a3 3 0 0 1 0-6 3.8 3.8 0 0 1 7-.2 3.1 3.1 0 0 1 0 6.2z'
+const NEXT_WEATHER = [
+  { icon: icon(`${CLOUD}M5 11l-.8 2M8.4 11l-.8 2M11.8 11l-.8 2`), label: 'Rain', to: 'Switch to rain' },
+  { icon: icon('M8 1v12M2.8 4l10.4 6M13.2 4L2.8 10M6.4 2L8 3.4 9.6 2M6.4 12L8 10.6 9.6 12'), label: 'Snow', to: 'Switch to snow' },
+  { icon: icon('M4.5 12.5a3 3 0 0 1 0-6 3.8 3.8 0 0 1 7-.2 3.1 3.1 0 0 1 0 6.2zM12 1v.6M8.6 2.2l.4.5M15.2 2.4l-.5.4'), label: 'Clear', to: 'Switch to clear weather' },
+]
+
+export default function Overlay({ stops, here, at, picked, setPicked, go, step, playing, setPlaying, ready, loaded, failed, retry, sound, toggleSound, tip, hideTip, cardOpen, setCardOpen, overview, setOverview, lakeside, setLakeside, mode, nextMode, weather, nextWeather, restart, onFocusItem, city, openCity, visit, cityBusy, cityFailed, cityLoaded }) {
   const inCity = city > 0
   const town = cityOf(city)
   const line = inCity ? town.stops : stops // the stops on the map
@@ -247,7 +261,7 @@ export default function Overlay({ stops, here, at, picked, setPicked, go, step, 
           <button className="pill" onClick={nextMode} aria-label={`Switch to ${NEXT_MODE[mode].label.toLowerCase()}`} title={`Switch to ${NEXT_MODE[mode].label.toLowerCase()}`}>
             {NEXT_MODE[mode].icon}<span className="pill-text"> {NEXT_MODE[mode].label}</span>
           </button>
-          <Extras sound={sound} toggleSound={toggleSound} />
+          <Extras sound={sound} toggleSound={toggleSound} weather={weather} nextWeather={nextWeather} />
         </nav>
       </header>
 

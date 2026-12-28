@@ -3,6 +3,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as THREE from 'three'
 import { addPaneCentres, patchWindows } from './daylight.js'
 import { patchFoliage } from './foliage.js'
+import { surface } from './weather.js'
 import { MODEL_EXT, fetchModel } from './files.js'
 
 // Loads a district model once.
@@ -90,6 +91,7 @@ function shareMaterials(scene) {
       m.dispose()
     } else if (!have) {
       finish(m)
+      surface(m)
       if (ROOMS.has(m.name)) patchWindows(m, m.name)
       else patchFoliage(m)
       materials.set(m.name, m)
