@@ -42,9 +42,21 @@ npm run build      # static files in site/dist
 
 ## Light, water, nature and mountains
 
-All of this is made in code in `site/src/scene/`; it adds no downloads.
+All of this is made in code in `site/src/scene/`; only the sky adds a download (about 110 KB, `site/public/sky`).
 
-- `daylight.js` is the clock: 0 is day, 1 sunset, 2 night. Lights, sky, windows and glow all follow it.
+- `weather.js` greys the sky and wets or whitens every surface; `Weather.jsx` draws the falling drops and flakes.
+- `daylight.js` is the clock: 0 is day, 1 sunset, 2 night.
+  Lights, sky, windows and glow all follow it. It also holds the window shader: every pane looks into a room of its own.
+- `skylight.js` lights the scene from two small photographed panoramas made by `tools/make_sky.py`.
+- `Displays.jsx` draws the LED boards, the tech route maps and the advertising screens from `data.js`.
+- `Skyline.jsx` is the city across the water and `Traffic.jsx` the vehicles, both drawn as instances.
+- `branch.js` is the branch line that leaves the loop for a city, one shape turned to each station.
+  `Cities.jsx` draws the bridges and the cities, `cityPlans.js` lists each city's station names, screens and moving things. Screens carry few words, set by `Displays.jsx` as large as they fit.
+  Akrivia, Coforge, AI Lab and Moonlight each have a city that tells the station's story in three stops
+  (`cities` in `data.js`, words and figures from the stations themselves), opened from the station's card or
+  the whole-city view. Each model (`blender/build_city.py -- --city <name>`, about 1.5 MB) downloads only
+  when someone asks to go, and borrows its textures from the Akrivia block, the kit and its own station.
+- `NightFx.jsx` is the finishing pass: contact shadows, a restrained glow and the tone curve (not in `?lite`).
 - `water.js` draws the sea and the lake: ripples, foam, sun glitter and the sky's reflection. The lake also
   mirrors the trophy, the island and the trees, in a half-size pass that runs only while the lake is on
   screen and seen from low down. `Mist.jsx` lays mist on the water, thickest at sunset.
@@ -97,10 +109,12 @@ The metro display at the bottom shows where the train is and the next stop: ◀ 
 keys) ride one station, Auto ride goes round and round, and the station map jumps to any stop the short
 way round the loop. At a station, drag to look around. A visit opens on the whole city seen from above (a link to a station, such as `#stack`, opens
 that station); "Whole city" goes back to it, and the
+weather button beside the time of day brings rain (wet, shiny streets), then snow (which settles on
+roofs, trees and grass), then clears again; every visit starts clear. The
 time-of-day button goes from day to sunset (a low sun, long shadows, windows lighting up one by one) to
-a night ride with lit windows, street lamps and the train's headlight (day or night follows the device's
-dark mode until chosen). "Lakeside view", in the whole-city view, looks low across the park lake to the
-trophy. Tap a banner, stall, bench or counter in 3D, or use
+night, with stars, lit windows, street lamps and the train's headlight. A first visit opens at night;
+a choice is remembered. "Lakeside view", in the whole-city view, looks low across the park lake to the
+trophy. Tap a board, stall, bench or counter in 3D, or use
 the station card, which folds away with ›. "Start over" (or the Home key, or the logo) rides back to the
 Entrance from anywhere. Each station has its own link, such as `#stack`, and the browser's Back button
 rides back to the station before. In the whole-city view, tap a block to ride there. ♪ Sound turns on a
@@ -112,11 +126,11 @@ download only once sound is on.
 Two items carry a case study (problem, design, a flow diagram, results): Akrivia's Kafka and Coforge's
 Sitemap to PDF. Add one to any item with a `story` in `site/src/data.js`; the "open to roles" box at the
 Entrance and Checkout comes from `profile.hiring` there. Hovering or tabbing to an item in the card
-outlines its banner, stall or bench in 3D. The train's doors open at each station.
+outlines its board, stall or bench in 3D. The train's doors open at each station.
 
 "Classic site ↗" in the top bar opens the classic portfolio in a new tab. `?plain` is the whole portfolio
 on one page without the 3D city; browsers without
-WebGL get it. It doesn't download three.js, and the glow pass downloads only at sunset or night.
+WebGL get it. It doesn't download three.js, and `?lite` leaves out the finishing pass.
 
 On phones the card sits at the bottom, and the station map shrinks to its coloured dots; on a phone held sideways it sits down the right. The page only
 draws while something moves (the cars and boats always move, unless the device asks for reduced

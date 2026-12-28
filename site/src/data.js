@@ -297,3 +297,64 @@ export const stops = [
     checkout: true,
   },
 ]
+
+// ---- the cities across the water: a station's story told in three stops. Their words and figures come from the
+// stations above; `color` marks the way in. Stops are numbered straight through all cities, from 1.
+const station = (id) => stops.find((s) => s.id === id)
+const item = (id, tag) => station(id).items.find((i) => i.tag === tag)
+const fromStory = (id, tag, prefix, names) => {
+  const { problem, design, flow, result } = item(id, tag).story
+  return [
+    { id: `${id}-problem`, no: `${prefix}1`, label: 'Problem', title: names[0], text: problem },
+    { id: `${id}-design`, no: `${prefix}2`, label: 'Design', title: names[1], flow, list: design },
+    { id: `${id}-result`, no: `${prefix}3`, label: 'Result', title: names[2], result },
+  ]
+}
+export const cities = [
+  { from: 'akrivia', label: 'Akrivia city', about: 'the Kafka story', stops: fromStory('akrivia', 'Kafka', 'A', ['The monolith', 'The Kafka hub', 'The result']) },
+  { from: 'coforge', label: 'Coforge city', about: 'the Sitemap to PDF story', stops: fromStory('coforge', 'Sitemap to PDF', 'C', ['The paper pile', 'The PDF pipeline', 'The result']) },
+  {
+    from: 'ailab',
+    label: 'AI Lab city',
+    about: 'the Government Health Connect story',
+    stops: [
+      { id: 'ailab-centres', no: 'L1', label: 'Centres', title: 'The health centres', text: [station('ailab').summary.split(' It placed')[0], item('ailab', 'Backend').text] },
+      {
+        id: 'ailab-forecast', no: 'L2', label: 'Forecast', title: 'The forecast and the voice',
+        flow: [['Shared inventory|NestJS, MongoDB'], ['AI forecast|before shelves run empty'], ['Move medicine|between facilities']],
+        list: [item('ailab', 'Stockouts').text, item('ailab', 'Voice agent').text],
+      },
+      {
+        id: 'ailab-demo', no: 'L3', label: 'Demo Day', title: 'Demo Day', text: [item('ailab', 'Result').text],
+        result: [['2nd', 'in India, Smart Health track'], ['7', 'Indian languages in the voice assistant'], ['5', 'people on the team']],
+        photos: station('ailab').photos,
+      },
+    ],
+  },
+  {
+    from: 'moonlight',
+    label: 'Moonlight city',
+    about: 'the open-source toolkit',
+    stops: [
+      { id: 'moonlight-toolkit', no: 'M1', label: 'Toolkit', title: 'One toolkit', text: [station('moonlight').summary, item('moonlight', 'Commands').text, item('moonlight', 'Skills').text] },
+      {
+        id: 'moonlight-adapters', no: 'M2', label: 'Adapters', title: 'The adapters',
+        flow: [['moonlight|commands, skills, rules, standards'], ['Adapter|one per IDE'], ['Claude Code', 'Cursor', 'GitHub Copilot', 'Windsurf', 'Codex']],
+        text: ['The standards are kept in one place. Each assistant gets them through an adapter of its own.'],
+      },
+      {
+        id: 'moonlight-open', no: 'M3', label: 'Open source', title: 'Open source',
+        result: [['42', 'slash commands'], ['32', 'skills, 23 of them stack-aware'], ['5', 'IDEs with an adapter'], ['0', 'runtime dependencies, MIT licensed']],
+        link: station('moonlight').link, install: station('moonlight').install,
+      },
+    ],
+  },
+]
+const PER_CITY = 3
+export const cityOf = (n) => (n ? cities[Math.floor((n - 1) / PER_CITY)] : null)
+export const cityStop = (n) => cityOf(n)?.stops[(n - 1) % PER_CITY]
+export const firstStop = (city) => cities.indexOf(city) * PER_CITY + 1
+
+// What a link's #name asks for: the city stop's number (or 0) and the station it belongs to
+export const cityStopFor = (hash) => cities.flatMap((c) => c.stops).findIndex((s) => '#' + s.id === hash) + 1
+export const stationFor = (hash) => station(cityOf(cityStopFor(hash))?.from ?? hash.slice(1)) || stops[0]

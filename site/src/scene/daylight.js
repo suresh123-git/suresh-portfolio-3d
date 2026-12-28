@@ -28,7 +28,7 @@ export const colors = (...hex) => hex.map((h) => new THREE.Color(h))
 // and the pass tone maps the finished picture, including the parts that otherwise skip it (sky, fog,
 // photos). Those run through the inverse curve first, so both ways end at the same colour.
 export const fx = { value: 0 } // 1 while the glow pass draws the picture
-const EXPOSURE = 0.95
+const EXPOSURE = 1.0
 export const TONE = { toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: EXPOSURE }
 
 const IN = new THREE.Matrix3().set(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert()
@@ -74,27 +74,82 @@ export function photoColors(material) {
   material.customProgramCacheKey = () => 'photo-colors'
 }
 
-// ---- lit windows
-// They come on one after another as evening falls. Each window pane knows its own centre; hashing the
-// centre's place in the world gives the moment it lights up, so every block differs.
+// ---- windows with rooms behind them
+// Each pane is a flat quad, but its shader looks through it into a room of its own: a ray from the eye
+// meets the walls, floor, ceiling and back wall (parallax, no extra geometry). Which room is lit, how warm
+// its light is and how far its curtains are drawn come from a hash of the pane's place in the world, so no
+// two buildings match. They come on one after another as evening falls.
 export const glow = { value: 0 }
 
-export function patchWindows(material) {
+// kind 'window': flats and offices, some of them dark. 'glassLit': shops and stations, all lit.
+export function patchWindows(material, kind) {
+  const shop = kind === 'glassLit'
+  material.emissive.set('#000000')
+  material.color.set(shop ? '#2a3338' : '#1b242b')
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGlow = glow
-    shader.vertexShader = 'attribute vec3 paneCentre;\nvarying float vPane;\n' + shader.vertexShader.replace(
+    shader.uniforms.uRoomFx = fx
+    shader.vertexShader = 'attribute vec3 paneCentre;\nvarying vec3 vPaneAt;\nvarying vec3 vPaneN;\nvarying vec3 vPaneC;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-  vec3 pane = floor((modelMatrix * vec4(paneCentre, 1.0)).xyz * 4.0 + 0.5);
-  vPane = fract(sin(dot(mod(pane, 289.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);`,
+  vPaneC = (modelMatrix * vec4(paneCentre, 1.0)).xyz;
+  vPaneAt = (modelMatrix * vec4(position, 1.0)).xyz;
+  vPaneN = mat3(modelMatrix) * normal;`,
     )
-    shader.fragmentShader = 'uniform float uGlow;\nvarying float vPane;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform float uGlow;
+varying vec3 vPaneAt; varying vec3 vPaneN; varying vec3 vPaneC;
+float roomHash(vec3 p) { return fract(sin(dot(mod(p, 289.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+` + shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-  totalEmissiveRadiance *= 1.0 + 2.2 * smoothstep(vPane * 0.85, vPane * 0.85 + 0.15, uGlow);`,
+  {
+    vec3 n = normalize(vPaneN);
+    vec3 cell = floor(vPaneC * 4.0 + 0.5);
+    float h1 = roomHash(cell), h2 = roomHash(cell + 17.0), h3 = roomHash(cell + 41.0);
+    vec3 side = normalize(vec3(n.z, 0.0, -n.x) + vec3(1e-4, 0.0, 0.0));
+    vec3 ray = normalize(vPaneAt - cameraPosition);
+    vec3 rel = vPaneAt - vPaneC;
+    vec3 o = vec3(dot(rel, side), rel.y, 0.0);
+    vec3 d = vec3(dot(ray, side), ray.y, max(-dot(ray, n), 0.02));
+    vec3 hi = vec3(${shop ? '1.7, 1.05, 2.8' : '1.0, 0.9, 2.3'});
+    vec3 lo = vec3(-hi.x, ${shop ? '-1.0' : '-1.02'}, 0.0);
+    vec3 far = max((lo - o) / d, (hi - o) / d);
+    float t = min(far.x, min(far.y, far.z));
+    vec3 p = o + d * t;
+    float deep = clamp(p.z / hi.z, 0.0, 1.0);
+    vec3 warm = mix(vec3(1.0, 0.66, 0.36), vec3(1.0, 0.86, 0.68), h2);
+    vec3 tone = ${shop ? 'mix(warm, vec3(1.0, 0.93, 0.84), 0.6)' : 'h3 > 0.84 ? vec3(0.72, 0.86, 1.0) : warm'};
+    vec3 wall = mix(vec3(0.62, 0.55, 0.47), vec3(0.5, 0.56, 0.58), step(0.6, h3));
+    float shade = 0.75;
+    if (t == far.z) { // the back wall: a picture, a cupboard, shelves
+      float x = p.x + (h2 - 0.5) * 1.2;
+      ${shop
+        ? `float shelf = step(0.75, fract(p.y * 2.2 + 0.1));
+      float goods = step(0.35, fract(sin(floor(p.x * 7.0) * 17.1 + floor(p.y * 2.2 + 0.1) * 7.7 + h1 * 40.0) * 91.7));
+      wall = mix(mix(vec3(0.3, 0.27, 0.24), vec3(0.5, 0.36, 0.24) + 0.25 * vec3(h1, h3, h2), goods), vec3(0.72, 0.68, 0.6), shelf);
+      shade = 0.8;`
+        : `wall *= 1.0 - 0.45 * step(abs(x), 0.3) * step(abs(p.y - 0.15), 0.22);
+      wall *= 1.0 - 0.6 * step(p.y, -0.45) * step(abs(p.x + 0.3), 0.75);`}
+    } else if (t == far.y) {
+      wall = d.y > 0.0 ? vec3(0.8) : vec3(0.3, 0.23, 0.17);
+      // the ceiling light
+      vec2 q = vec2(p.x, p.z - hi.z * 0.5);
+      if (d.y > 0.0) wall += ${shop ? '4.0 * step(abs(fract(p.x * 0.9) - 0.5), 0.12) * step(0.4, p.z)' : '3.5 * smoothstep(0.3, 0.12, length(q))'};
+    } else shade = 0.6;
+    shade *= mix(1.0, 0.55, deep * deep) * (0.75 + 0.25 * smoothstep(-1.0, 0.8, p.y));
+    vec3 room = wall * shade * tone;
+    ${shop ? '' : `// curtains hang just inside the glass, drawn by different amounts
+    float drawn = h1 * 1.1 - 0.15;
+    float edge = abs(o.x) + 0.04 * sin(o.y * 3.0);
+    if (edge > 0.72 - drawn * 0.62 && h2 > 0.35) room = mix(vec3(0.62, 0.55, 0.46), vec3(0.5, 0.47, 0.5), h3) * (0.75 + 0.25 * sin(o.x * 42.0)) * tone * 0.55;`}
+    float on = ${shop
+      ? '0.22 + 0.78 * smoothstep(h1 * 0.5, h1 * 0.5 + 0.2, uGlow)'
+      : 'h3 * 0.05 + smoothstep(h1 * 1.5 + 0.1, h1 * 1.5 + 0.2, uGlow)'};
+    totalEmissiveRadiance += room * on * ${shop ? '1.25' : '(0.8 + 1.1 * h2)'} + room * 0.035;
+  }`,
     )
   }
-  material.customProgramCacheKey = () => 'lit-windows'
+  material.customProgramCacheKey = () => `rooms-${kind}`
 }
 
 // Finds the separate panes in a merged mesh (triangles that share a corner position belong together)
@@ -142,12 +197,13 @@ export const sky = {
 }
 // The colour as it should look on screen (after tone mapping), without the sun's disc
 export const SKY_GLSL = `
-uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform float dusk;
+uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform float dusk; uniform float dark;
 vec3 skyColor(vec3 dir) {
   float h = pow(clamp(dir.y, 0.0, 1.0), 0.55);
-  vec3 plain = mix(horizon, top, h);
-  vec3 evening = h < 0.45 ? mix(horizon, mid, h / 0.45) : mix(mid, top, (h - 0.45) / 0.55);
-  vec3 col = mix(plain, evening, dusk);
+  vec3 col = h < 0.45 ? mix(horizon, mid, smoothstep(0.0, 1.0, h / 0.45)) : mix(mid, top, (h - 0.45) / 0.55);
+  // at night a faint glow is left along the horizon, brightest where the sun went down
+  float toward = 0.5 + 0.5 * dot(normalize(dir.xz + vec2(1e-4)), normalize(sunDir.xz + vec2(1e-4)));
+  col += dark * vec3(0.022, 0.014, 0.010) * (0.22 + 0.78 * pow(toward, 3.0)) * exp(-max(dir.y, 0.0) * 9.0);
   float d = max(dot(dir, sunDir), 0.0);
   float up = smoothstep(-0.02, 0.03, dir.y);
   col += dusk * up * (vec3(0.5, 0.2, 0.05) * pow(d, 10.0) + vec3(0.6, 0.35, 0.12) * pow(d, 180.0));

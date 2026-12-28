@@ -11,6 +11,7 @@ export function setSound(v) {
   try { localStorage.setItem('metro-sound', v ? 'on' : 'off') } catch { /* private mode */ }
   if (v) { audio(); loadVoice() } // created inside the click, so the browser lets it play
   else { stopRumble(0.1); stopVoice() }
+  rainSound()
 }
 
 function audio() {
@@ -73,6 +74,43 @@ export function stopRumble(fade = 0.7) {
   gain.gain.linearRampToValueAtTime(0, t + fade)
   src.stop(t + fade + 0.05)
   wob.stop(t + fade + 0.05)
+}
+
+// Rain: a soft, steady hiss while it falls
+let raining = false
+let rain // { src, gain }
+export function setRain(v) { raining = v; rainSound() }
+function rainSound() {
+  const want = on && raining
+  if (want === !!rain) return
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime
+  if (!want) {
+    const { src, gain } = rain
+    rain = null
+    gain.gain.cancelScheduledValues(t)
+    gain.gain.setValueAtTime(gain.gain.value, t)
+    gain.gain.linearRampToValueAtTime(0, t + 0.8)
+    src.stop(t + 0.9)
+    return
+  }
+  const buf = c.createBuffer(1, c.sampleRate * 3, c.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  const src = c.createBufferSource()
+  src.buffer = buf
+  src.loop = true
+  const band = c.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 1500
+  band.Q.value = 0.4
+  const gain = c.createGain()
+  gain.gain.setValueAtTime(0, t)
+  gain.gain.linearRampToValueAtTime(0.05, t + 1.5)
+  src.connect(band).connect(gain).connect(c.destination)
+  src.start()
+  rain = { src, gain }
 }
 
 export function chime() {

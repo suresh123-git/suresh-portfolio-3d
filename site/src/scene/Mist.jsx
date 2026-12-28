@@ -8,8 +8,8 @@ import { rippleTexture, waterTime } from './water.js'
 
 const LAKE = 34
 const SHORE = 60
-const AMOUNT = [0.05, 0.42, 0.16] // [day, sunset, night]
-const COLOR = colors('#ffffff', '#ffd2b4', '#46557e')
+const AMOUNT = [0.05, 0.42, 0.12] // [day, sunset, night]
+const COLOR = colors('#ffffff', '#ffd2b4', '#1f2b49')
 
 function puffs() {
   let seed = 23
@@ -50,7 +50,7 @@ export function Mist({ night, reduce }) {
         vFade = smoothstep(6.0, 26.0, -mv.z); // nothing right in front of the camera
         // mist lies flat: seen from high above there is nothing to see
         vec3 down = cameraPosition - centre;
-        vFade *= 1.0 - smoothstep(0.3, 0.62, down.y / length(down));
+        vFade *= 1.0 - smoothstep(0.16, 0.34, down.y / length(down));
         mv.xy += position.xy * size;
         gl_Position = projectionMatrix * mv;
       }`,

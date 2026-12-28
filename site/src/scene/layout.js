@@ -11,15 +11,15 @@ export const districtX = (i) => i * SPACING
 export const stationX = (i) => i * SPACING + STATION_DX
 
 export const palette = {
-  sun: '#ffcf4d',
-  sunDeep: '#ffb41f',
-  teal: '#0f9b8e',
-  tomato: '#ff5a36',
-  plum: '#7b4fd6',
-  ink: '#2b1d16',
-  cream: '#fdf6e3',
-  concrete: '#cfc6b8',
-  grass: '#5e9e3e',
-  asphalt: '#4a4540',
-  wood: '#7a4a2a',
+  sun: '#e3ad3a',
+  sunDeep: '#c98a1f',
+  teal: '#158c82',
+  tomato: '#d2553a',
+  plum: '#6c52b0',
+  ink: '#1d2126',
+  cream: '#e6dfd0',
+  concrete: '#a9a49c',
+  grass: '#47602f',
+  asphalt: '#3b3b3d',
+  wood: '#77736c',
 }

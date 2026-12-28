@@ -5,36 +5,25 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
-import { Base, Box, Label, Platform, Viaduct } from './Kit.jsx'
+import { Base, Label, Platform, Viaduct } from './Kit.jsx'
+import { ADS, AdScreen, BOARD, Board, LedBoard, RouteMap, StationNames } from './Displays.jsx'
 import { getModel } from './model.js'
 import { addLeaves, later } from './foliage.js'
 import { photoColors } from './daylight.js'
 import { StationGrass } from './Nature.jsx'
-import { DECK_Y, TRACK_Z, palette } from './layout.js'
+import { palette } from './layout.js'
 
 const hover = {
   onPointerOver: (e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' },
   onPointerOut: () => { document.body.style.cursor = '' },
 }
 
-// Item banners hang from the front of the viaduct between the piers, one per item: tap one to read it.
-// The slot at 10.5 is skipped: the station's entrance tower stands in front of it.
-const BANNER_SLOTS = [-24.5, -17.5, -10.5, -3.5, 3.5, 17.5, 24.5, 31]
+// One LED board per item along the front of the viaduct: tap one to read it.
+// The slot at 10.5 is skipped: the station's entrance hall stands in front of it.
+const BANNER_SLOTS = [-25.4, -19.4, -13.4, -7.4, -1.4, 18.2, 23.8, 29.4]
 
 export function Banners({ stop, onPick, slots = BANNER_SLOTS }) {
-  const items = stop.items.slice(0, slots.length)
-  const color = palette[stop.color] || palette.teal
-  return items.map((it, i) => {
-    const x = slots[i]
-    return (
-      <group key={i} position={[x, DECK_Y - 1.75, TRACK_Z + 3.12]} onClick={(e) => { e.stopPropagation(); onPick(i) }} {...hover}>
-        <Box size={[5.2, 2.3, 0.12]} position={[0, 0, 0]} color={color} rough={0.6} />
-        <Box size={[5.2, 0.12, 0.16]} position={[0, 1.15, 0]} color={palette.ink} />
-        <Label size={0.42} position={[0, 0.42, 0.08]} color={stop.color === 'sun' ? palette.ink : '#fff'} maxWidth={4.8}>{it.tag}</Label>
-        <Label size={0.62} position={[0, -0.42, 0.08]} color={stop.color === 'sun' ? palette.ink : '#fff'} maxWidth={4.8}>{it.price}</Label>
-      </group>
-    )
-  })
+  return stop.items.slice(0, slots.length).map((it, i) => <LedBoard key={i} stop={stop} item={it} x={slots[i]} onClick={() => onPick(i)} />)
 }
 
 // An invisible click target over a modelled object (a stall, a bench, a counter).
@@ -69,24 +58,50 @@ const FRONT_Z = 16.5 // the strip between the sidewalk and the hedge, nearest th
 function Entrance({ stop }) {
   // the portrait hoarding: the board's face is at z -14.85
   return (
-    <group position={[12, 12, -14.8]}>
+    <group position={[12, 16.9, -14.8]}>
       <Photo url="./photos/me.jpg" position={[-3.6, 0, 0]} size={[6.4, 7.6]} />
-      <Label size={1.5} position={[3.4, 1.6, 0]} color={palette.ink}>{stop.title}</Label>
-      <Label size={0.62} position={[3.4, -0.5, 0]} color={palette.ink} maxWidth={7}>{stop.role}</Label>
+      <Label size={1.25} position={[3.75, 1.6, 0]} color={palette.ink}>{stop.title}</Label>
+      <Label size={0.84} position={[3.75, -1, 0]} color={palette.ink} maxWidth={6.4} lineHeight={1.2}>{stop.role}</Label>
     </group>
   )
 }
 
 function AiLab() {
   const photos = ['./photos/team-1.jpg', './photos/booklet.jpg', './photos/team-3.jpg']
-  return photos.map((u, i) => <Photo key={u} url={u} position={[6 + i * 8, 9.4, -14.8]} size={[6.6, 5]} />)
+  return photos.map((u, i) => <Photo key={u} url={u} position={[6 + i * 8, 14.4, -14.8]} size={[6.6, 5]} />)
+}
+
+// the moon's face: soft grey seas and a few craters
+function moonTexture() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 256
+  const g = c.getContext('2d')
+  g.fillStyle = '#d9d6cd'
+  g.fillRect(0, 0, 512, 256)
+  let seed = 9
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 90; i++) {
+    const [x, y] = [rnd() * 512, 30 + rnd() * 196]
+    const r = i < 26 ? 18 + rnd() * 34 : 2 + rnd() * 9
+    const s = g.createRadialGradient(x, y, 0, x, y, r)
+    s.addColorStop(0, i < 26 ? 'rgba(120,122,128,0.38)' : 'rgba(150,150,150,0.6)')
+    s.addColorStop(i < 26 ? 0.5 : 0.75, i < 26 ? 'rgba(130,131,136,0.25)' : 'rgba(240,238,230,0.6)')
+    s.addColorStop(1, 'rgba(217,214,205,0)')
+    g.fillStyle = s
+    g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
 }
 
 function Moonlight() {
+  const face = useMemo(moonTexture, [])
   return (
     <mesh position={[-10, 26, -22]}>
       <sphereGeometry args={[6, 48, 24]} />
-      <meshStandardMaterial color="#fff6d8" emissive="#fff1c4" emissiveIntensity={0.7} roughness={0.9} />
+      <meshStandardMaterial map={face} emissiveMap={face} emissive="#fff1d4" emissiveIntensity={0.5} roughness={1} />
     </mesh>
   )
 }
@@ -96,8 +111,7 @@ function Bazaar({ stop, onPick }) {
     const x = -27 + i * 7.6
     return (
       <group key={i}>
-        <Label size={0.42} position={[x, 4.78, 15.5]} color={palette.ink} maxWidth={4.6}>{it.tag}</Label>
-        <Label size={0.34} position={[x, 4.3, 15.5]} color={palette.tomato} maxWidth={4.6}>{it.price}</Label>
+        <Board position={[x, 4.95, 16.4]} w={6} h={1.7} text={it.tag} back="#f1eadc" ink="#1d2126" />
         <Hit position={[x, 2.7, FRONT_Z]} size={[6, 4.8, 3.6]} onClick={() => onPick(i)} />
       </group>
     )
@@ -109,8 +123,7 @@ function Park({ stop, onPick }) {
     const x = -21 + i * 13
     return (
       <group key={i}>
-        <Label size={0.42} position={[x, 3.62, 15.42]} maxWidth={4.4}>{it.tag}</Label>
-        <Label size={0.32} position={[x, 3.08, 15.42]} color={palette.sun} maxWidth={4.4}>5 / 5 stars</Label>
+        <Board position={[x, 4.4, 17]} w={6.4} h={2} posts text={it.tag} line="5 / 5 stars" back="#3d2a78" lineInk="#ffd27a" />
         <Hit position={[x, 2.2, FRONT_Z - 0.5]} size={[5, 4.2, 3.6]} onClick={() => onPick(i)} />
       </group>
     )
@@ -118,12 +131,16 @@ function Park({ stop, onPick }) {
 }
 
 function Terminus({ onPick }) {
-  return ['email', 'linkedin', 'resume', 'github'].map((c, i) => (
-    <Hit key={c} position={[-15 + i * 10, 2.4, FRONT_Z]} size={[6.6, 4.6, 3.2]} onClick={() => onPick(c)} />
+  return Object.entries({ email: 'Email', linkedin: 'LinkedIn', resume: 'Résumé', github: 'GitHub' }).map(([c, name], i) => (
+    <group key={c}>
+      <Board position={[-15 + i * 10, 4.05, 18.12]} w={6} h={1.4} text={name} back="#12161b" edge={palette.tomato} />
+      <Hit position={[-15 + i * 10, 2.4, FRONT_Z]} size={[6.6, 4.6, 3.2]} onClick={() => onPick(c)} />
+    </group>
   ))
 }
 
 // Pools of warm light on the ground under the street lamps, faded in as evening falls (cheap: no real lights).
+// They brighten whatever they fall on (multiply rather than add), so paving and markings keep their detail.
 let poolTex
 function poolTexture() {
   if (poolTex) return poolTex
@@ -131,9 +148,9 @@ function poolTexture() {
   c.width = c.height = 128
   const g = c.getContext('2d')
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(255,214,150,1)')
-  grad.addColorStop(0.35, 'rgba(255,190,110,0.55)')
-  grad.addColorStop(1, 'rgba(255,170,80,0)')
+  grad.addColorStop(0, 'rgb(255,214,160)')
+  grad.addColorStop(0.35, 'rgb(130,100,66)')
+  grad.addColorStop(1, 'rgb(0,0,0)')
   g.fillStyle = grad
   g.fillRect(0, 0, 128, 128)
   poolTex = new THREE.CanvasTexture(c)
@@ -141,25 +158,25 @@ function poolTexture() {
   return poolTex
 }
 
-function LampPools({ lamps, night }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), [])
+export function LampPools({ lamps, night }) {
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, depthWrite: false, toneMapped: false, fog: false }), [])
   const halo = useMemo(() => new THREE.SpriteMaterial({ map: poolTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), [])
   const seen = useRef(-1)
   useFrame(() => {
     const f = night.glow * night.glow
     if (f === seen.current) return
     seen.current = f
-    mat.opacity = 0.7 * f
-    halo.opacity = 0.9 * f
+    mat.color.setRGB(9 * f, 7.6 * f, 6 * f)
+    halo.opacity = 0.3 * f
     mat.visible = halo.visible = f > 0.01
   })
   if (!lamps?.length) return null
   return lamps.map((p, i) => (
     <group key={i}>
       <mesh position={[p.x, 0.47, p.z]} rotation={[-Math.PI / 2, 0, 0]} material={mat} renderOrder={2}>
-        <planeGeometry args={[13, 13]} />
+        <planeGeometry args={[15, 13]} />
       </mesh>
-      <sprite position={[p.x, p.y, p.z]} scale={[2.2, 2.2, 1]} material={halo} />
+      <sprite position={[p.x, p.y, p.z]} scale={[1.7, 1.7, 1]} material={halo} />
     </group>
   ))
 }
@@ -168,7 +185,7 @@ function LampPools({ lamps, night }) {
 function itemSpot(stop, i) {
   if (withBanners.includes(stop.id)) {
     const x = BANNER_SLOTS[i]
-    return x === undefined ? null : { c: [x, DECK_Y - 1.75, TRACK_Z + 3.3], w: 5.9, h: 3, arrow: false }
+    return x === undefined ? null : { c: [x, BOARD.y, BOARD.z + 0.1], w: BOARD.w + 0.3, h: BOARD.h + 0.3, arrow: false }
   }
   if (stop.id === 'stack') return { c: [-27 + i * 7.6, 2.9, FRONT_Z + 2], w: 6.6, h: 5.2, arrow: true }
   if (stop.id === 'reviews' && i < 4) return { c: [-21 + i * 13, 2.3, FRONT_Z + 1.5], w: 5.6, h: 4.4, arrow: true }
@@ -264,6 +281,7 @@ export function District({ stop, onPick, load, night, active, here, low, grown }
         <>
           {kit && <primitive object={kit} />}
           <primitive object={own} />
+          <StationNames no={stop.no} name={stop.label} color={stop.color} />
           {!low && grown && <StationGrass block={block} here={here} />}
           <LampPools lamps={[...(kit?.userData.lamps || []), ...(own.userData.lamps || [])]} night={night} />
         </>
@@ -276,6 +294,8 @@ export function District({ stop, onPick, load, night, active, here, low, grown }
       )}
       {O && (load || !PHOTOS.includes(stop.id)) && <O stop={stop} onPick={onPick} />}
       {withBanners.includes(stop.id) && <Banners stop={stop} onPick={onPick} />}
+      {ready && stop.brands && <RouteMap stop={stop} onPick={onPick} />}
+      {ready && ADS[stop.id] && <AdScreen stop={stop} onPick={onPick} />}
       {active != null && <Highlight stop={stop} index={active} />}
     </group>
   )

@@ -1,22 +1,23 @@
 // Everything around the city: a sky with a horizon, the sea the city stands in, a sandy shore,
 // a few sailing boats and a lighthouse, and the cars driving round the ring road.
 // Day, sunset and night follow the same clock (`night`, see daylight.js) as the rest of the scene.
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { LOOP, N, outward, trackAt } from './ring.js'
-import { TRACK_Z } from './layout.js'
+import { N } from './ring.js'
 import { INVERSE_ACES, SKY_GLSL, colors, fx, mixC, sky } from './daylight.js'
 import { MIRROR_LAYER, waterMaterial, waterTime } from './water.js'
+import { clouded, overcast } from './weather.js'
+import { Traffic } from './Traffic.jsx'
 
 const SEA_Y = -1.9
 const CITY_EDGE = 123 // apothem of the city's outer edge (blocks are 44 deep, centred 100 out)
 
 // [day, sunset, night]
 const SKY = {
-  top: colors('#8fc8ec', '#4d4a86', '#02040c'),
-  mid: colors('#bcd4dc', '#c9718a', '#060b18'),
-  horizon: colors('#f1e2c8', '#f0a57c', '#0a1224'),
+  top: colors('#3f78b4', '#3d4877', '#03060f'),
+  mid: colors('#86b2d6', '#97789a', '#0a1630'),
+  horizon: colors('#cfdbe2', '#dba283', '#1d2a49'),
 }
 
 // ---- sky: a gradient dome that follows the camera (so it is always "at infinity"), with the sun low
@@ -24,31 +25,51 @@ const SKY = {
 function Sky({ night }) {
   const { camera } = useThree()
   const ref = useRef()
+  const { invalidate } = useThree()
+  const clouds = useMemo(() => {
+    const grey = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1)
+    grey.needsUpdate = true
+    return { value: grey }
+  }, [])
+  useEffect(() => {
+    new THREE.TextureLoader().load('./sky/clouds.webp', (t) => {
+      t.wrapS = THREE.RepeatWrapping
+      t.generateMipmaps = false // the seam where the picture closes would show in the smaller copies
+      t.minFilter = THREE.LinearFilter
+      clouds.value = t
+      invalidate()
+    })
+  }, [clouds, invalidate])
   const mat = useMemo(() => new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { ...sky, uFx: fx },
+    uniforms: { ...sky, uFx: fx, uClouds: clouds },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uFx; varying vec3 vDir;
+    fragmentShader: `uniform float uFx; uniform sampler2D uClouds; varying vec3 vDir;
       ${INVERSE_ACES}
       ${SKY_GLSL}
       void main() {
         vec3 dir = normalize(vDir);
         vec3 col = skyColor(dir);
+        // photographed clouds (site/public/sky/clouds.webp), as light and shade on the sky's own colour
+        vec2 at = vec2(atan(dir.z, dir.x) / 6.283185 + 0.5, asin(clamp(dir.y, 0.0, 1.0)) / 1.570796);
+        float c = (texture2D(uClouds, at).r - 0.5) * smoothstep(0.01, 0.14, dir.y);
+        vec3 lit = mix(vec3(1.0), vec3(1.0, 0.72, 0.58), max(dusk, dark * 0.7));
+        col = clamp(col * exp(c * (0.9 + 0.5 * dusk)) + max(c, 0.0) * lit * mix(0.42, 0.01, dark), 0.0, 0.95);
         col = mix(col, vec3(1.0, 0.93, 0.72), dusk * smoothstep(-0.02, 0.03, dir.y) * smoothstep(0.99915, 0.9994, dot(dir, sunDir)));
         if (uFx > 0.5) col = inverseACES(col);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
-  }), [])
+  }), [clouds])
   useLayoutEffect(() => { ref.current.layers.enable(MIRROR_LAYER) }, [])
   useFrame(() => {
     ref.current?.position.copy(camera.position)
-    mixC(sky.top.value, SKY.top, night.t)
-    mixC(sky.mid.value, SKY.mid, night.t)
-    mixC(sky.horizon.value, SKY.horizon, night.t)
-    sky.dusk.value = night.dusk
+    overcast(mixC(sky.top.value, SKY.top, night.t), 'top', night.t)
+    overcast(mixC(sky.mid.value, SKY.mid, night.t), 'mid', night.t)
+    overcast(mixC(sky.horizon.value, SKY.horizon, night.t), 'horizon', night.t)
+    sky.dusk.value = night.dusk * (1 - 0.85 * clouded()) // no sun through the clouds
     sky.dark.value = night.current
     sky.sunDir.value.copy(night.sunDir)
   })
@@ -109,17 +130,17 @@ function Sea({ night }) {
   // the shore slopes from just under the city's edge down into the water; the sea goes from shallow
   // turquoise near the shore to deep blue, and fades into the haze at the horizon
   const shore = useMemo(() => ringGeometry([
-    [CITY_EDGE - 6, -0.4, '#e9d3a4'], [CITY_EDGE + 4, -0.9, '#e6cf9c'], [CITY_EDGE + 11, -1.7, '#dcc28c'], [CITY_EDGE + 16, -2.4, '#c9ae78'],
+    [CITY_EDGE - 6, -0.4, '#b9ab90'], [CITY_EDGE + 4, -0.9, '#b5a68a'], [CITY_EDGE + 11, -1.7, '#a4957a'], [CITY_EDGE + 16, -2.4, '#8d8069'],
   ], 1e9, 0.55), [])
   const sea = useMemo(() => ringGeometry([
-    [CITY_EDGE + 6, SEA_Y, '#79d3cf'], [CITY_EDGE + 24, SEA_Y, '#4fb8c4'], [CITY_EDGE + 70, SEA_Y, '#3b9cc0'],
-    [CITY_EDGE + 200, SEA_Y, '#2f83b4'], [600, SEA_Y, '#2a76a8'], [2200, SEA_Y, '#2a76a8'],
+    [CITY_EDGE + 6, SEA_Y, '#5d8f90'], [CITY_EDGE + 24, SEA_Y, '#3f7480'], [CITY_EDGE + 70, SEA_Y, '#2f6076'],
+    [CITY_EDGE + 200, SEA_Y, '#274f68'], [600, SEA_Y, '#23475f'], [2200, SEA_Y, '#23475f'],
   ], CITY_EDGE + 260, 0.55), [])
   const sand = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), [])
   const water = useMemo(() => waterMaterial({ vertexColors: true, foam: SHORELINE, tile: 26, strength: 0.3, fresnel: 5 }), [])
   const seen = useRef(-1)
-  const seaTint = useMemo(() => [new THREE.Color('#ffffff'), new THREE.Color(2.5, 1.0, 0.9), new THREE.Color('#3a4f86')], []) // brighter than white at sunset: the water holds the sky's light
-  const sandTint = useMemo(() => colors('#ffffff', '#ffe2cc', '#3c3c52'), [])
+  const seaTint = useMemo(() => [new THREE.Color('#ffffff'), new THREE.Color(1.9, 1.0, 0.95), new THREE.Color('#39455c')], []) // brighter than white at sunset: the water holds the sky's light
+  const sandTint = useMemo(() => colors('#ffffff', '#ffe2cc', '#62667e'), [])
   useFrame(() => {
     if (night.t === seen.current) return
     seen.current = night.t
@@ -144,10 +165,11 @@ function sailShape() {
 
 function Boats({ active, reduce }) {
   const boats = useMemo(() => [
-    { r: 175, a: 0.4, speed: 0.012, color: '#ff5a36' },
-    { r: 230, a: 2.3, speed: -0.009, color: '#0f9b8e' },
-    { r: 300, a: 4.1, speed: 0.007, color: '#ffcf4d' },
-    { r: 205, a: 5.2, speed: -0.011, color: '#7b4fd6' },
+    // they sail to and fro over `reach` either side of `a`, clear of the bridges
+    { r: 175, a: 0.3, reach: 0.38, speed: 0.032, color: '#a8452f' },
+    { r: 235, a: 2.36, reach: 0.17, speed: 0.053, color: '#1f6b66' },
+    { r: 270, a: 4.35, reach: 0.3, speed: 0.024, color: '#c99a3a' },
+    { r: 205, a: 5.3, reach: 0.34, speed: 0.032, color: '#4d4272' },
   ], [])
   const refs = useRef([])
   const sail = useMemo(sailShape, [])
@@ -157,9 +179,10 @@ function Boats({ active, reduce }) {
     boats.forEach((b, i) => {
       const o = refs.current[i]
       if (!o) return
-      const a = b.a + t.current * b.speed
+      const a = b.a + b.reach * Math.sin(t.current * b.speed)
+      const way = Math.tanh(Math.cos(t.current * b.speed) * 9) // 1 or -1, coming about slowly at each end
       o.position.set(Math.sin(a) * b.r, SEA_Y, Math.cos(a) * b.r)
-      o.rotation.y = a + (b.speed > 0 ? Math.PI / 2 : -Math.PI / 2)
+      o.rotation.y = a + way * Math.PI / 2
       o.rotation.z = Math.sin(t.current * 1.3 + i) * 0.04
     })
   })
@@ -221,7 +244,7 @@ function Lighthouse({ night }) {
       {bands.map((k) => (
         <mesh key={k} position={[0, 6 + k * 4, 0]} castShadow>
           <cylinderGeometry args={[2.2 - (k + 1) * 0.22, 2.2 - k * 0.22, 4, 20]} />
-          <meshStandardMaterial color={k % 2 ? '#ff5a36' : '#fdf6e3'} roughness={0.6} />
+          <meshStandardMaterial color={k % 2 ? '#a8452f' : '#e4e1d8'} roughness={0.6} />
         </mesh>
       ))}
       <mesh position={[0, 22.5, 0]} material={lamp}>
@@ -233,97 +256,6 @@ function Lighthouse({ night }) {
       </mesh>
       {/* a soft beam out to sea at night */}
       <mesh position={[0, 20.5, 36]} rotation={[-Math.PI / 2 - 0.05, 0, 0]} geometry={beamGeo} material={beam} />
-    </group>
-  )
-}
-
-// ---- traffic: small cars on both lanes of the ring road, drawn as instances (a few draw calls)
-const LANES = [
-  { off: 5.4 - TRACK_Z, dir: 1 }, // the lane nearer the viaduct runs with the train
-  { off: 8.4 - TRACK_Z, dir: -1 },
-]
-const PER_LANE = 11
-const CAR_COLORS = ['#ff5a36', '#0f9b8e', '#ffcf4d', '#7b4fd6', '#fdf6e3', '#3f6fb5', '#2b1d16', '#e8e2d6']
-
-function Traffic({ night, active, reduce }) {
-  const cars = useMemo(() => {
-    const out = []
-    LANES.forEach((lane, l) => {
-      for (let i = 0; i < PER_LANE; i++) {
-        out.push({ lane, s: (i + (l ? 0.5 : 0) + Math.sin(i * 7.1) * 0.25) * (LOOP / PER_LANE), speed: 7 + ((i * 37) % 5), color: CAR_COLORS[(i * 3 + l) % CAR_COLORS.length] })
-      }
-    })
-    return out
-  }, [])
-  const body = useRef()
-  const cabin = useRef()
-  const front = useRef()
-  const rear = useRef()
-  const lights = useMemo(() => ({
-    front: new THREE.MeshStandardMaterial({ color: '#fff8e0', emissive: new THREE.Color('#fff2c0'), emissiveIntensity: 0, toneMapped: false }),
-    rear: new THREE.MeshStandardMaterial({ color: '#c0392b', emissive: new THREE.Color('#ff2a1a'), emissiveIntensity: 0, toneMapped: false }),
-  }), [])
-  const m = useMemo(() => new THREE.Matrix4(), [])
-  const part = useMemo(() => new THREE.Matrix4(), [])
-  const q = useMemo(() => new THREE.Quaternion(), [])
-  const up = useMemo(() => new THREE.Vector3(0, 1, 0), [])
-  const v = useMemo(() => new THREE.Vector3(), [])
-  const one = useMemo(() => new THREE.Vector3(1, 1, 1), [])
-  const placed = useRef(false)
-  const seen = useRef(-1)
-  const colored = useRef(false)
-
-  useFrame((state, dt) => {
-    const f = night.glow
-    if (f !== seen.current) {
-      seen.current = f
-      lights.front.emissiveIntensity = 4 * f
-      lights.rear.emissiveIntensity = 3 * f
-    }
-    const moving = active && !reduce
-    if (!moving && placed.current) return
-    const step = moving ? Math.min(dt, 0.1) : 0
-    const meshes = [body.current, cabin.current, front.current, rear.current]
-    if (meshes.some((x) => !x)) return
-    if (!colored.current) {
-      const c = new THREE.Color()
-      cars.forEach((car, i) => body.current.setColorAt(i, c.set(car.color)))
-      body.current.instanceColor.needsUpdate = true
-      colored.current = true
-    }
-    cars.forEach((car, i) => {
-      car.s += car.speed * car.lane.dir * step
-      const { p, t } = trackAt(car.s)
-      const n = outward(t)
-      v.set(p.x + n.x * car.lane.off, 0.42, p.y + n.y * car.lane.off)
-      q.setFromAxisAngle(up, Math.atan2(-t.y, t.x) + (car.lane.dir < 0 ? Math.PI : 0))
-      m.compose(v, q, one)
-      body.current.setMatrixAt(i, part.makeTranslation(0, 0.38, 0).premultiply(m))
-      cabin.current.setMatrixAt(i, part.makeTranslation(-0.1, 0.85, 0).premultiply(m))
-      front.current.setMatrixAt(i, part.makeTranslation(1.12, 0.42, 0).premultiply(m))
-      rear.current.setMatrixAt(i, part.makeTranslation(-1.12, 0.42, 0).premultiply(m))
-    })
-    for (const x of meshes) x.instanceMatrix.needsUpdate = true
-    placed.current = true
-    if (moving) state.invalidate()
-  })
-  const count = cars.length
-  return (
-    <group>
-      <instancedMesh ref={body} args={[null, null, count]} castShadow frustumCulled={false}>
-        <boxGeometry args={[2.2, 0.55, 1.05]} />
-        <meshStandardMaterial roughness={0.45} metalness={0.2} />
-      </instancedMesh>
-      <instancedMesh ref={cabin} args={[null, null, count]} castShadow frustumCulled={false}>
-        <boxGeometry args={[1.2, 0.45, 0.95]} />
-        <meshStandardMaterial color="#2c3e50" roughness={0.2} metalness={0.3} />
-      </instancedMesh>
-      <instancedMesh ref={front} args={[null, lights.front, count]} frustumCulled={false}>
-        <boxGeometry args={[0.06, 0.16, 0.85]} />
-      </instancedMesh>
-      <instancedMesh ref={rear} args={[null, lights.rear, count]} frustumCulled={false}>
-        <boxGeometry args={[0.06, 0.16, 0.85]} />
-      </instancedMesh>
     </group>
   )
 }

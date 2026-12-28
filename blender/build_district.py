@@ -24,15 +24,14 @@ X = {
     'water': mat('water', '#4f9fc4', 0.04, 0.1),
     'dome': mat('dome', '#d6d3df', 0.28, 0.85),
     'paper': mat('paper', '#f7f4ec', 0.7),
-    'canvasRed': mat('canvasRed', '#d8452b', 0.8),
-    'canvasTeal': mat('canvasTeal', '#178f84', 0.8),
-    'canvasSun': mat('canvasSun', '#f2b632', 0.8),
-    'canvasPlum': mat('canvasPlum', '#6e4bb8', 0.8),
-    'canvasCream': mat('canvasCream', '#f6eedc', 0.8),
+    'canvasRed': mat('canvasRed', '#a8402e', 0.8),
+    'canvasTeal': mat('canvasTeal', '#27706a', 0.8),
+    'canvasSun': mat('canvasSun', '#c79434', 0.8),
+    'canvasPlum': mat('canvasPlum', '#574684', 0.8),
+    'canvasCream': mat('canvasCream', '#dcd5c6', 0.8),
     'flowerA': mat('flowerA', '#e8577a', 0.7),
     'flowerB': mat('flowerB', '#f4c542', 0.7),
     'flowerC': mat('flowerC', '#f6f1e7', 0.7),
-    'soil': mat('soil', '#5a3f2c', 0.95),
     'redCross': mat('redCross', '#e23a2e', 0.4, emit=0.6),
     'screen': mat('screen', '#1b2c38', 0.15, emit=0.0),
     'brickRed': pbr('brickRed', 'brick_wall_02', 2.2, tint=(1.1, 0.95, 0.9)),
@@ -137,14 +136,14 @@ def flower_bed(x, y, w, d):
 def entrance():
     o = []
     # the portrait hoarding (the page puts the photo, name and role on its face)
-    o += billboard(12, 15.0, 15, 9, 7.5, frame='sun')
+    o += billboard(12, 15.0, 15, 9, 12.4, frame='cream')
     o.append(paving(12, 13.5, 22, 9))
     o += flower_bed(5, 10.5, 5, 1.6) + flower_bed(19, 10.5, 5, 1.6)
     # a welcome arch over the station plaza on the front sidewalk side
     for dx in (-5.2, 5.2):
-        o.append(box((0.7, 0.7, 5.2), (-6 + dx, -16.0, 2.9), M['sun'], bevel=0.08, name='arch_post'))
-    o.append(box((11.2, 0.6, 1.3), (-6, -16.0, 5.9), M['sun'], bevel=0.1, name='arch_beam'))
-    o.append(text('WELCOME', (-6, -16.32, 5.9), 0.8, M['ink'], name='arch_text'))
+        o.append(box((0.7, 0.7, 5.2), (-6 + dx, -16.0, 2.9), M['signDark'], bevel=0.08, name='arch_post'))
+    o.append(box((11.2, 0.6, 1.3), (-6, -16.0, 5.9), M['signDark'], bevel=0.1, name='arch_beam'))
+    o.append(text('WELCOME', (-6, -16.32, 5.9), 0.8, M['signText'], name='arch_text'))
     o.append(paving(-6, -17.5, 12, 4))
     # bus shelter on the sidewalk
     o.append(box((4.2, 1.6, 0.15), (20, -14.3, 3.0), M['tomato'], bevel=0.04, name='shelter_roof'))
@@ -256,7 +255,7 @@ def ailab():
     o += bb._scaled(amb, (ax, ay, 0.4), 0.75)
     # three Demo Day hoardings for the team photos (photos added by the page)
     for i in range(3):
-        o += billboard(6 + i * 8, 15.0, 7.0, 5.4, 6.7, frame='ink', posts=1)
+        o += billboard(6 + i * 8, 15.0, 7.0, 5.4, 11.7, frame='ink', posts=1)
     o.append(paving(14, 12.5, 26, 4))
     # the runner-up trophy on a plinth on the front strip
     tx, ty = 16.0, FRONT_Y
@@ -404,7 +403,7 @@ def reviews():
     o.append(sphere(0.35, (bx, by, 7.1), M['gold'], name='band_finial'))
     o += flower_bed(-6, 10, 5, 1.8) + flower_bed(10, 10, 5, 1.8) + flower_bed(22, 15, 3, 3)
     for x in (-10, 14):
-        o.append(place('street_lamp_01', (x, 12.4, 0.4), 90, s=2.0, max_polys=1500))
+        o.append(street_light(x, 12.4, 180, 0.8))
     o += trees([(-29, 9), (-28, 19), (-24, 21), (-10, 20), (-8, 7.5), (12, 20), (14, 8), (26, 9), (29, 19), (24, 21),
                 (-30, -18.6), (30, -18.6)], 1.3, 1.9)
     o += traffic([('plum', -20), ('teal', 0), ('auto', 20)])

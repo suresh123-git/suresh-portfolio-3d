@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 // A case study: problem, design, a small flow diagram and the results, in a modal dialog.
-function Flow({ flow }) {
+export function Flow({ flow }) {
   return (
     <ol className="flow" aria-label="How it fits together">
       {flow.map((col, i) => (

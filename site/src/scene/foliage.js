@@ -92,6 +92,7 @@ let leafMat
 function leafMaterial() {
   if (leafMat) return leafMat
   leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75 })
+  leafMat.defines.SOFT = 1
   leafMat.name = 'leafCards'
   leafMat.onBeforeCompile = (shader) => {
     shader.uniforms.dusk = sky.dusk
@@ -250,6 +251,7 @@ const growing = (far) => ({
 })
 function growMaterial(far, flower) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 })
+  m.defines.SOFT = 1
   const own = growing(far)
   m.userData.uniforms = own
   m.onBeforeCompile = (shader) => {
@@ -309,8 +311,8 @@ const flowerShape = () => shape((v) => {
   }
 })
 
-const GREENS = ['#6fae3f', '#5c9c37', '#86bf4c'].map((c) => new THREE.Color(c))
-const PETALS = ['#ffffff', '#ffd23f', '#ff7a59', '#c89bff', '#ff9ec4'].map((c) => new THREE.Color(c))
+const GREENS = ['#5b7a38', '#4d6b31', '#6c8842'].map((c) => new THREE.Color(c))
+const PETALS = ['#f0eee6', '#d9b548', '#c9705a', '#a58bc4', '#cf90a8'].map((c) => new THREE.Color(c))
 // `spots`: [x, y, z] points; far: how far off they are drawn
 export function grow(spots, { flower = false, size = 0.6, far = 90, seed = 3, tint = 1 }) {
   const mesh = new THREE.InstancedMesh(flower ? flowerShape() : tuftShape(), growMaterial(far, flower), spots.length)

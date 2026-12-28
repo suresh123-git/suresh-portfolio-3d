@@ -2,6 +2,7 @@
 // Blender because their shape follows from the ring; they reuse the Blender kit's own materials.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getModel, material } from './model.js'
 import { N, R, corner, outward } from './ring.js'
 import { DECK_Y, TRACK_Z } from './layout.js'
@@ -9,14 +10,14 @@ import { Label } from './Kit.jsx'
 import { Lawn, ParkTrees } from './Nature.jsx'
 import { MIRROR_LAYER, makeMirror, waterMaterial } from './water.js'
 
-const STEPS = 20
 // The inner edge of the corner stops short of the block's back edge: the curve is too tight there
 // (the park underneath fills the sliver).
 const INNER = TRACK_Z - 17.5
 
 // A band of the corner between offsets z0 and z1 (block frame: z out of the ring) at height y,
 // with optional walls hanging down from its inner and outer edges. UVs in world units / tile.
-function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
+export function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
+  const STEPS = k.steps ?? 20
   const pos = []
   const uv = []
   const idx = []
@@ -64,91 +65,129 @@ function band(k, z0, z1, y, { tile = 4, outer, inner } = {}) {
   return g
 }
 
-// Every corner is the same shape turned 45 degrees, so build one (corner 0) and rotate copies.
-function useCornerParts() {
+// A cross-section ([offset from the track's middle, height], going round) swept along the corner
+export function sweep(k, profile, { tile = 6, closed = true } = {}) {
+  const STEPS = k.steps ?? 20
+  const pos = []
+  const uv = []
+  const idx = []
+  const n = closed ? profile.length : profile.length - 1
+  let run = 0
+  for (let j = 0; j < STEPS; j++) {
+    const rows = [j / STEPS, (j + 1) / STEPS].map((s) => {
+      const p = k.at(s)
+      const o = outward(k.tan(s))
+      return profile.map(([d, y]) => [p.x + o.x * d, y, p.y + o.y * d])
+    })
+    const len = k.at(j / STEPS).distanceTo(k.at((j + 1) / STEPS))
+    let round = 0
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [profile[i], profile[(i + 1) % profile.length]]
+      const wide = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const base = pos.length / 3
+      const [A, B, C, D] = [rows[0][i], rows[0][(i + 1) % profile.length], rows[1][(i + 1) % profile.length], rows[1][i]]
+      pos.push(...A, ...B, ...C, ...D)
+      uv.push(run / tile, round / tile, run / tile, (round + wide) / tile, (run + len) / tile, (round + wide) / tile, (run + len) / tile, round / tile)
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
+      round += wide
+    }
+    run += len
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+export const rect = (d0, d1, y0, y1) => [[d1, y0], [d1, y1], [d0, y1], [d0, y0]]
+const NAMES = { grass: '#47602f', quay: '#77736c', quayCap: '#a29d94', pave: '#8f8b84', asphalt: '#3b3b3d', concrete: '#a9a49c', concreteDark: '#8b867e', gravel: '#7f7a73', rail: '#c3c6ca', railSide: '#5b463a', steel: '#a9adb3', steelDark: '#33373c', concreteSleeper: '#8f8b84', lineWhite: '#d9d7d0', tactile: '#c99a2e', rubber: '#1b1c1e', ledWarm: '#ffe2b8', tailLight: '#c22a1c' }
+
+// Every corner is the same shape turned 45 degrees: one piece, one mesh per material, drawn eight times.
+// The sections match blender/build_block.py (its y is minus our z).
+export function useSharedMaterials() {
   const [mats, setMats] = useState(null)
   useEffect(() => {
     let live = true
     getModel('kit').then(() => {
-      if (!live) return
-      const m = (n, fallback) => material(n) || new THREE.MeshStandardMaterial({ color: fallback })
-      setMats({
-        grass: m('grass', '#5e9e3e'), wood: m('wood', '#7a4a2a'), pave: m('pave', '#d9cbb0'), asphalt: m('asphalt', '#4a4540'),
-        concrete: m('concrete', '#e8e2d8'), concreteDark: m('concreteDark', '#c8bdb0'), gravel: m('gravel', '#b8ad9f'),
-        rail: m('rail', '#6c6f73'), sleeper: m('woodDark', '#5a3d26'), line: m('lineWhite', '#f7f2e6'),
-      })
-    })
+      if (live) setMats(Object.fromEntries(Object.entries(NAMES).map(([n, c]) => [n, material(n) || new THREE.MeshStandardMaterial({ color: c })])))
+    }, () => {})
     return () => { live = false }
   }, [])
+  return mats
+}
+
+function useCornerParts() {
+  const mats = useSharedMaterials()
   const parts = useMemo(() => {
     const k = corner(0)
-    const D = DECK_Y
-    const list = [
-      ['grass', band(k, INNER, 22, 0.3, { tile: 4, outer: 0.3 })],
-      ['wood', band(k, 22, 23, 0.0, { tile: 8, outer: 2.4 })],
-      ['pave', band(k, 1, 3.5, 0.4, { tile: 3 })],
-      ['asphalt', band(k, 3.5, 11.5, 0.42, { tile: 3 })],
-      ['pave', band(k, 11.5, 15.65, 0.4, { tile: 3 })],
-      ['concrete', band(k, -5.6, 0.4, D + 0.45, { tile: 5, outer: 0.9, inner: 0.9 })],
-      ['gravel', band(k, -4.1, -1.1, D + 0.65, { tile: 1.6, outer: 0.2, inner: 0.2 })],
-      ['concreteDark', band(k, 0.075, 0.425, D + 1.15, { tile: 5, outer: 0.8, inner: 0.8 })],
-      ['concreteDark', band(k, -5.625, -5.275, D + 1.15, { tile: 5, outer: 0.8, inner: 0.8 })],
-    ]
-    for (const dz of [-0.72, 0.72]) list.push(['rail', band(k, TRACK_Z + dz - 0.07, TRACK_Z + dz + 0.07, D + 0.95, { tile: 1, outer: 0.18, inner: 0.18 })])
-    // sleepers, road dashes and a pier, placed along the curve
-    const sleepers = []
-    const dashes = []
-    for (let j = 0; j <= 18; j++) {
-      const s = (j + 0.5) / 19
+    const by = {}
+    const add = (m, g) => (by[m] ||= []).push(g)
+    const T = TRACK_Z
+    const RAIL = DECK_Y + 0.95
+    const at = (z0, z1, y0, y1) => rect(z0 - T, z1 - T, y0, y1) // offsets given in the block's own z
+    add('grass', band(k, INNER, 22, 0.3, { tile: 4 }))
+    add('quay', sweep(k, [[23 - T, -2.4], [23 - T, -0.06], [22 - T, -0.06]], { closed: false }))
+    add('quayCap', sweep(k, at(22.1, 23.1, -0.2, 0.34)))
+    add('pave', band(k, -5.9, 3.4, 0.42, { tile: 4 }))
+    add('pave', band(k, 11.6, 15.65, 0.42, { tile: 4, outer: 0.12 }))
+    add('asphalt', band(k, 3.4, 11.6, 0.42, { tile: 4 }))
+    for (const z of [3.4, 11.6]) add('concrete', sweep(k, at(z - 0.13, z + 0.13, 0.28, 0.5)))
+    for (const z of [2.9, 12.35]) add('tactile', band(k, z - 0.17, z + 0.17, 0.432, { tile: 1 }))
+    for (const z of [3.95, 11.05]) add('lineWhite', band(k, z - 0.05, z + 0.05, 0.428, { tile: 1 }))
+    // the box girder, parapets, trackbed, rails and overhead line
+    add('concrete', sweep(k, [[1.25, 4.72], [1.75, 5.85], [3, 6.18], [3, 6.45], [-3, 6.45], [-3, 6.18], [-1.75, 5.85], [-1.25, 4.72]]))
+    for (const d of [-2.85, 2.85]) {
+      add('concreteDark', sweep(k, rect(d - 0.13, d + 0.13, 6.45, 7.18), { tile: 5 }))
+      add('concrete', sweep(k, rect(d - 0.17, d + 0.17, 7.18, 7.24)))
+      add('steel', sweep(k, rect(d - 0.03, d + 0.03, 7.43, 7.49)))
+    }
+    add('gravel', band(k, T - 1.5, T + 1.5, 6.66, { tile: 1.6, outer: 0.21, inner: 0.21 }))
+    for (const d of [-0.72, 0.72]) {
+      add('railSide', sweep(k, rect(d - 0.05, d + 0.05, 6.78, RAIL - 0.004)))
+      add('rail', sweep(k, rect(d - 0.04, d + 0.04, RAIL - 0.02, RAIL)))
+    }
+    for (const y of [RAIL + 3.66, RAIL + 4.5]) add('steelDark', sweep(k, rect(-0.013, 0.013, y - 0.013, y + 0.013)))
+    // pieces set along the curve
+    const put = (m, g, s, off, y) => {
       const p = k.at(s)
       const t = k.tan(s)
-      sleepers.push({ p, a: Math.atan2(-t.y, t.x) })
+      const n = outward(t)
+      const q = new THREE.Matrix4().makeRotationY(Math.atan2(-t.y, t.x)).setPosition(p.x + n.x * off, y, p.y + n.y * off)
+      add(m, g.applyMatrix4(q))
     }
-    for (const s of [0.25, 0.75]) {
-      const n = outward(k.tan(s))
-      const p = k.at(s).clone().addScaledVector(n, 7.5 - TRACK_Z)
-      const t = k.tan(s)
-      dashes.push({ p, a: Math.atan2(-t.y, t.x) })
-    }
-    const mid = k.at(0.5)
-    const midT = k.tan(0.5)
-    return { list, sleepers, dashes, pier: { p: mid, a: Math.atan2(-midT.y, midT.x) } }
+    for (let j = 0; j < 19; j++) put('concreteSleeper', new THREE.BoxGeometry(0.3, 0.16, 2.3), (j + 0.5) / 19, 0, 6.69)
+    for (const s of [0.2, 0.5, 0.8]) put('lineWhite', new THREE.BoxGeometry(2, 0.012, 0.12), s, 7.5 - T, 0.424)
+    put('concrete', new THREE.CylinderGeometry(0.74, 0.74, 3.9, 32), 0.5, 0, 2.25)
+    put('concrete', new THREE.CylinderGeometry(1.7, 0.74, 0.75, 32), 0.5, 0, 3.95)
+    put('concrete', new THREE.BoxGeometry(1.42, 0.3, 3.5), 0.5, 0, 4.36)
+    put('concreteDark', new THREE.CylinderGeometry(1.15, 1.15, 0.35, 32), 0.5, 0, 0.55)
+    for (const e of [-0.85, 0.85]) put('rubber', new THREE.BoxGeometry(0.5, 0.24, 0.42), 0.5, e, 4.6)
+    put('steel', new THREE.BoxGeometry(0.2, 5, 0.2), 0.5, 2.72, 8.95)
+    put('steel', new THREE.BoxGeometry(0.07, 0.07, 2.72), 0.5, 1.36, RAIL + 4.5)
+    put('steel', new THREE.BoxGeometry(0.06, 0.06, 3), 0.5, 1.2, RAIL + 3.86)
+    const merged = Object.entries(by).map(([m, gs]) => {
+      const flat = gs.map((g) => { const f = g.index ? g.toNonIndexed() : g; return f })
+      const g = mergeGeometries(flat)
+      gs.forEach((x) => x.dispose())
+      return [m, g]
+    })
+    return merged
   }, [])
-  return mats && { ...parts, mats }
+  useEffect(() => () => parts.forEach(([, g]) => g.dispose()), [parts])
+  return mats && { parts, mats }
 }
 
-function Corner({ parts, angle }) {
-  const { list, sleepers, dashes, pier, mats } = parts
-  return (
-    <group rotation={[0, angle, 0]}>
-      {list.map(([m, g], i) => <mesh key={i} geometry={g} material={mats[m]} receiveShadow castShadow={m !== 'grass' && m !== 'asphalt'} />)}
-      {sleepers.map(({ p, a }, i) => (
-        <mesh key={i} position={[p.x, DECK_Y + 0.71, p.y]} rotation={[0, a, 0]} material={mats.sleeper} receiveShadow>
-          <boxGeometry args={[0.35, 0.12, 2.6]} />
-        </mesh>
-      ))}
-      {dashes.map(({ p, a }, i) => (
-        <mesh key={i} position={[p.x, 0.44, p.y]} rotation={[0, a, 0]} material={mats.line}>
-          <boxGeometry args={[2, 0.02, 0.2]} />
-        </mesh>
-      ))}
-      <group position={[pier.p.x, 0, pier.p.y]} rotation={[0, pier.a, 0]}>
-        <mesh position={[0, (DECK_Y - 0.3) / 2 + 0.3, 0]} material={mats.concrete} castShadow receiveShadow>
-          <boxGeometry args={[1.3, DECK_Y - 0.3, 2.4]} />
-        </mesh>
-        <mesh position={[0, DECK_Y - 0.7, 0]} material={mats.concreteDark} castShadow>
-          <boxGeometry args={[2.0, 0.6, 5.2]} />
-        </mesh>
-      </group>
-    </group>
-  )
-}
-
+const FLAT = ['grass', 'asphalt', 'pave', 'lineWhite', 'tactile']
 export function Corners() {
-  const parts = useCornerParts()
-  if (!parts) return null
+  const made = useCornerParts()
+  if (!made) return null
   // corner 0 joins block 0 to block 1; corner i is the same piece turned by i * 45 degrees
-  return Array.from({ length: N }, (_, i) => <Corner key={i} parts={parts} angle={i * (Math.PI * 2) / N} />)
+  return Array.from({ length: N }, (_, i) => (
+    <group key={i} rotation={[0, i * (Math.PI * 2) / N, 0]}>
+      {made.parts.map(([m, g]) => <mesh key={m} geometry={g} material={made.mats[m]} receiveShadow castShadow={!FLAT.includes(m)} />)}
+    </group>
+  ))
 }
 
 // ---- the park in the middle of the loop: a lawn, a lake with an island sign, and trees
@@ -196,21 +235,20 @@ const FACE = PLINTH_R * Math.cos(Math.PI / 8) // distance from the centre to an 
 function Trophy({ onClick }) {
   const silver = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dfe3ea', metalness: 1, roughness: 0.18, envMapIntensity: 1.6, side: THREE.DoubleSide }), [])
   // brighter and less mirror-like than real gold, so the "2" on it reads from far away
-  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffc93c', metalness: 0.45, roughness: 0.35, emissive: '#5a3a00', emissiveIntensity: 0.25 }), [])
-  const ink = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1d16', roughness: 0.5 }), [])
-  const plate = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fdf6e3', roughness: 0.6 }), [])
+  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d9a53a', metalness: 0.45, roughness: 0.35, emissive: '#5a3a00', emissiveIntensity: 0.25 }), [])
+  const ink = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d2126', roughness: 0.5 }), [])
+  const plate = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e6dfd0', roughness: 0.6 }), [])
   // a cream plaque on four of the plinth's eight faces: the result on two, the city's name on two
   const result = (
     <>
-      <Label size={0.95} position={[0, 0.62, 0]} color="#2b1d16">2nd</Label>
-      <Label size={0.42} position={[0, -0.05, 0]} color="#e0472a">in India</Label>
-      <Label size={0.21} position={[0, -0.62, 0]} color="#5a4a3e" maxWidth={2} textAlign="center" lineHeight={1.15}>Google Build with AI 2026</Label>
+      <Label size={1.15} position={[0, 0.42, 0]} color="#1d2126">2nd</Label>
+      <Label size={0.6} position={[0, -0.55, 0]} color="#9c3018">in India</Label>
     </>
   )
   const name = (
     <>
-      <Label size={0.58} position={[0, 0.35, 0]} color="#2b1d16">SURESH</Label>
-      <Label size={0.3} position={[0, -0.35, 0]} color="#0f9b8e">METRO CITY</Label>
+      <Label size={0.58} position={[0, 0.35, 0]} color="#1d2126">SURESH</Label>
+      <Label size={0.36} position={[0, -0.35, 0]} color="#0a6a61">METRO CITY</Label>
     </>
   )
   const faces = [[0, result], [Math.PI, result], [Math.PI / 2, name], [-Math.PI / 2, name]]
@@ -254,7 +292,7 @@ function Trophy({ onClick }) {
               <mesh position={[0, 0, 0.075]} material={ink}>
                 <ringGeometry args={[0.88, 0.96, 40]} />
               </mesh>
-              <Label size={1.45} position={[0, 0.02, 0.08]} color="#2b1d16">2</Label>
+              <Label size={1.45} position={[0, 0.02, 0.08]} color="#1d2126">2</Label>
             </group>
           </group>
         ))}
@@ -269,7 +307,7 @@ const LAKE_Y = 0.24
 function Lake({ low }) {
   const mirror = useMemo(() => makeMirror(LAKE_Y, 27.5), [])
   const mat = useMemo(() => waterMaterial({
-    color: '#3f8fb5', lake: true, tile: 13, strength: 0.16, fresnel: 3,
+    color: '#2c5a68', lake: true, tile: 13, strength: 0.16, fresnel: 3,
     foam: 'd = min(27.0 - length(w), length(w) - 12.2);',
   }), [])
   useEffect(() => () => { mirror.target.dispose(); mat.dispose() }, [mirror, mat])
@@ -297,19 +335,19 @@ export function Park({ onTrophy, low }) {
       <ParkTrees trees={TREES} low={low} />
       <mesh position={[0, -1.1, 0]} rotation={[0, Math.PI / N, 0]}>
         <cylinderGeometry args={[radius, radius, 2.4, N]} />
-        <meshStandardMaterial color="#7a4a2a" roughness={0.7} />
+        <meshStandardMaterial color="#77736c" roughness={0.7} />
       </mesh>
       {/* lake with a stone rim */}
       <mesh position={[0, 0.26, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <ringGeometry args={[27, 29, 64]} />
-        <meshStandardMaterial color="#d8d0c4" roughness={0.9} />
+        <meshStandardMaterial color="#9c978f" roughness={0.9} />
       </mesh>
       <Lake low={low} />
       <group ref={mirrored}>
       {/* island with the trophy: 2nd in India at Google Build with AI 2026 */}
       <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
         <cylinderGeometry args={[11.5, 12.5, 0.8, 40]} />
-        <meshStandardMaterial color="#6aa84a" roughness={0.95} />
+        <meshStandardMaterial color="#47602f" roughness={0.95} />
       </mesh>
       <Trophy onClick={onTrophy} />
       </group>

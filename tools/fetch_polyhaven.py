@@ -3,9 +3,11 @@ import json, os, sys, urllib.request
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'assets')
 TEXTURES = ['asphalt_02', 'leafy_grass', 'grass_ground', 'brick_wall_001', 'concrete_pavement', 'brushed_concrete', 'brick_wall_02',
-            'fine_grained_wood', 'corrugated_iron_02', 'gravel', 'painted_plaster_wall']
+            'fine_grained_wood', 'corrugated_iron_02', 'gravel', 'painted_plaster_wall',
+            'concrete_layers_02', 'square_concrete_pavers', 'exterior_wall_cladding_03', 'rectangular_facade_tiles']
 MAPS = {'Diffuse': 'diff', 'nor_gl': 'nor', 'Rough': 'rough'}
-HDRI = 'qwantani_late_afternoon_puresky'
+HDRI = 'qwantani_late_afternoon_puresky'  # lights the Blender renders
+SKIES = [HDRI, 'evening_road_01_puresky', 'qwantani_dusk_2_puresky']  # the page's reflections and evening sky (tools/make_sky.py)
 MODELS = ['jacaranda_tree', 'street_lamp_01', 'exterior_aircon_unit', 'cardboard_box_01', 'rollershutter_door',
           'painted_wooden_bench', 'utility_box_01', 'metal_trash_can', 'water_manhole_cover', 'fire_hydrant',
           'modular_fire_escape', 'wooden_crate_01', 'hand_truck', 'covered_car', 'shrub_04', 'plastic_crate_01',
@@ -35,6 +37,8 @@ for t in TEXTURES:
         get(f[key][RES]['jpg']['url'], os.path.join(ROOT, 'textures', t, f'{short}_{RES}.jpg'))
 get(files(HDRI)['hdri'][RES]['hdr']['url'], os.path.join(ROOT, 'hdri', f'{HDRI}_{RES}.hdr'))
 
+for sky in SKIES:
+    get(files(sky)['hdri']['1k']['hdr']['url'], os.path.join(ROOT, 'hdri', f'{sky}_1k.hdr'))
 
 # 3D models: the glTF file plus the textures and buffer it references, at 1k
 for mdl in MODELS:

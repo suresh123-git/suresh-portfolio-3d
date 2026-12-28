@@ -53,13 +53,14 @@ export function rippleTexture() {
 // `foam`: GLSL giving `d`, the distance from the waterline at world position `w` (xz), in units
 export function waterMaterial({ foam, tile, strength, fresnel, lake = false, ...rest }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0, ...rest })
+  m.defines.DRY = 1 // rain and snow leave the water as it is (weather.js)
   const own = { uMirror: { value: 0 }, uMirrorMap: { value: null }, uMirrorMatrix: { value: new THREE.Matrix4() } }
   m.userData.uniforms = own
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, sky, own, { uTime: waterTime, uRipple: { value: rippleTexture() } })
     shader.vertexShader = 'varying vec3 vWater;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWater = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = `varying vec3 vWater;
-uniform float uTime; uniform sampler2D uRipple; uniform float dark;
+uniform float uTime; uniform sampler2D uRipple;
 uniform float uMirror; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMatrix;
 ${INVERSE_ACES}
 ${SKY_GLSL}
@@ -98,7 +99,11 @@ ${SKY_GLSL}
   vec3 foamLight = min(light, vec3(1.0)) * 0.85;
   foamLight = mix(foamLight, vec3(dot(foamLight, vec3(0.3, 0.5, 0.2))) * vec3(0.16, 0.2, 0.3), dark); // pale, not glowing, in the dark
   outgoingLight = mix(mix(totalDiffuse, mirrored, fres), foamLight, white) + min(reflectedLight.directSpecular * 0.4, vec3(3.0)) * (1.0 - white);
-  #include <opaque_fragment>`)
+${lake ? '' : `  // far out, the sea fades into the very colour the sky has over it, so the horizon shows no line
+  vec3 out3 = vWater - cameraPosition;
+  outgoingLight = mix(outgoingLight, inverseACES(skyColor(normalize(vec3(out3.x, 0.0, out3.z)))), smoothstep(fogNear, fogFar, vFogDepth));
+`}  #include <opaque_fragment>`)
+      .replace('#include <fog_fragment>', lake ? '#include <fog_fragment>' : '')
   }
   m.customProgramCacheKey = () => (lake ? 'water-lake' : 'water-sea')
   return m
