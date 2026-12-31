@@ -62,8 +62,9 @@ export const stops = [
       { tag: 'Experience', price: '4+ yrs', text: 'Cloud-native backends in Node.js, NestJS, Kafka and AWS, and now agentic AI with LangGraph, MCP and RAG.' },
       { tag: 'Now at', price: 'Coforge', text: 'Senior Software Engineer at Coforge, building for Eli Lilly. Before that, nearly four years at Akrivia Automation.' },
       { tag: 'Based in', price: 'Hyderabad', text: 'Hyderabad, India. Open to senior backend and agentic AI roles.' },
-      { tag: 'Also built', price: 'mYuktra', text: 'mYuktra (myuktra.com): a cloud-based school management SaaS with 10+ modules across web and mobile, on Angular, NestJS and PostgreSQL, with an end-to-end notification service on BullMQ and Redis.' },
+      { tag: 'Also built', price: '10+ modules', text: 'mYuktra (myuktra.com): a cloud-based school management SaaS with 10+ modules across web and mobile, on Angular, NestJS and PostgreSQL, with an end-to-end notification service on BullMQ and Redis.' },
     ],
+    link: { label: 'Visit mYuktra (myuktra.com)', href: 'https://myuktra.com/' },
   },
   {
     id: 'coforge',
