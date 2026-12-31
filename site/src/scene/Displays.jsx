@@ -152,9 +152,9 @@ export function LedBoard({ stop, item, x, onClick }) {
 
 // The advertising screen on its gantry beyond the platform: one achievement, large
 export const ADS = {
-  coforge: { big: '70%', line: 'less manual capture time', item: 0 },
+  coforge: { big: '10 min', line: 'down from 2 hours of manual work', item: 0 },
   akrivia: { big: '100K+', line: 'transactions a day through Kafka', item: 1 },
-  moonlight: { big: '42 + 32', line: 'commands and skills', item: 0 },
+  moonlight: { big: '42 + 33', line: 'commands and skills', item: 0 },
   checkout: { big: '4+ years', line: 'backend & agentic AI' },
 }
 export function AdScreen({ stop, onPick }) {
