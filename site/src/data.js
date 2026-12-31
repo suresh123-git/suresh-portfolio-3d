@@ -3,7 +3,7 @@
 export const profile = {
   name: 'Suresh',
   fullName: 'Lingala Suresh',
-  email: 'lingalasuresh0606@gmail.com',
+  email: 'lingalasuresh104@gmail.com',
   linkedin: 'https://www.linkedin.com/in/lingalasuresh',
   github: 'https://github.com/suresh123-git',
   resume: './resume/Suresh_Lingala_AI_Engineer.pdf',
