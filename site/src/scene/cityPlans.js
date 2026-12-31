@@ -47,7 +47,7 @@ export const PLANS = {
       [1, 17.5, 12.4, -14.6, 6, 2.6, 'The PDFs', 'S3', '#ffffff'],
       [1, 23, 22.6, -27.8, 7.4, 2.6, 'Crawl state', 'DynamoDB', '#ffffff'],
       ...figures([[-15, 21, 27], [-1, 25, 32], [13, 21, 25]], [
-        ['~70%', 'less manual capture time (our estimate)'], ['1000s', 'of PDFs a day'], ['0', 'database servers to run']]),
+        ['2h → 10m', 'for the sitemap-to-PDF job'], ['1000s', 'of PDFs a day'], ['0', 'database servers to run']]),
     ],
     flows: [{ // sheets of paper
       block: 1, each: 9, speed: 3.2, size: [1.1, 0.1, 0.85],
@@ -64,7 +64,7 @@ export const PLANS = {
       [1, -24, 12.2, -15.9, 8.4, 2, '', 'Has stock', '#ffffff'],
       [1, 3, 12.2, -15.9, 8.4, 2, '', 'Running low', '#ff8a6b'],
       [1, -10.5, 13.4, -21.4, 10, 4.4, 'Moves medicine in time', 'AI forecast', '#5fdccd'],
-      [1, 19, 12.6, -21.6, 12, 5, 'Telugu, Hindi, English and more', '7 languages', GOLD],
+      [1, 19, 12.6, -21.6, 12, 5, 'Speaks your language', 'Multilingual', GOLD],
       [2, -1.5, 24.5, -27.85, 21, 10, 'Google Build with AI: Code for Communities', '2nd in India', GOLD],
     ],
     flows: [{ // boxes of medicine
@@ -80,7 +80,7 @@ export const PLANS = {
       ...[['Claude Code', [-27, 19, 7, 7, 14]], ['Cursor', [-23, 33, 7, 7, 25]], ['GitHub Copilot', [-4, 41, 8, 8, 36]], ['Windsurf', [15, 32, 7, 7, 25]], ['Codex', [18.5, 19, 7, 7, 15]]]
         .map(([t, at]) => name(1, at, t)),
       ...figures([[-19, 21, 24], [-7.5, 25, 31], [4, 21, 26], [15.5, 25, 33]], [
-        ['42', 'slash commands'], ['32', 'skills'], ['5', 'IDEs'], ['0', 'runtime dependencies']]),
+        ['42', 'slash commands'], ['33', 'skills'], ['5', 'IDEs'], ['0', 'runtime dependencies']]),
     ],
     flows: [{
       block: 1, each: 5, speed: 3.2, size: [0.9, 0.5, 0.5],
